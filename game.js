@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.0.3';
+  const GAME_VERSION = 'v8.0.4';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -657,6 +657,7 @@
     hudAimToggleBtn: el('hudAimToggleBtn'),
     hudStickModeBtn: el('hudStickModeBtn'),
     versionBadge: el('versionBadge'),
+    padStatusBadge: el('padStatusBadge'),
     hudFullscreenBtn: el('hudFullscreenBtn'),
     hudMuteBtn: el('hudMuteBtn'),
     hudPauseBtn: el('hudPauseBtn'),
@@ -1085,6 +1086,7 @@
     }
 
     if (!gp) {
+      if (dom.padStatusBadge) dom.padStatusBadge.classList.add('hidden');
       if (gpState.connected) {
         gpState.connected = false;
         gpState.index = -1;
@@ -1127,11 +1129,17 @@
     const rtVal = gpBtnValue(gp, 7);
     const ltVal = gpBtnValue(gp, 6);
     const anyBtn = gp.buttons && gp.buttons.some((b) => b && (b.pressed || b.value > 0.25));
-    const hasActivity = anyBtn || ls.mag > 0.18 || rs.mag > 0.18;
+    const hasActivity = anyBtn || ls.mag > 0.05 || rs.mag > 0.05;
+
+    if (dom.padStatusBadge) dom.padStatusBadge.classList.toggle('hidden', !gpState.connected);
 
     if (hasActivity) {
       sfx.unlock();
-      if (!input.isGamepad) setGamepadMode(true);
+      if (!input.isGamepad) {
+        setGamepadMode(true);
+        const mc = getActiveMenuContext();
+        if (mc) updateMenuGamepadHighlight(mc);
+      }
     }
 
     gpState.mx = mx;
