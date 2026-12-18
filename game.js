@@ -162,6 +162,108 @@
       shellColor: '#00f0ff',
       barrelLen: 29,
     },
+    {
+      id: 'railgun',
+      name: 'Volt Railgun',
+      dmg: 78,
+      rof: 1.15,
+      pellets: 1,
+      spreadDeg: 0.4,
+      bulletSpeed: 1650,
+      range: 720,
+      rangeLabel: 'LONG',
+      bulletRangeMult: 1.18,
+      mag: 5,
+      reload: 1.75,
+      knockback: 280,
+      baseAimDeg: 10,
+      burst: 1,
+      burstGap: 0,
+      pierce: 4,
+      bulletRadius: 5.2,
+      color: '#38bdf8',
+      shake: 5.8,
+      sfx: 'railgun',
+      shellColor: '#38bdf8',
+      barrelLen: 34,
+    },
+    {
+      id: 'minigun',
+      name: 'Shredder LMG',
+      dmg: 15,
+      rof: 14.2,
+      pellets: 1,
+      spreadDeg: 8.5,
+      bulletSpeed: 1020,
+      range: 420,
+      rangeLabel: 'MID',
+      bulletRangeMult: 1.15,
+      mag: 68,
+      reload: 2.15,
+      knockback: 68,
+      baseAimDeg: 8,
+      burst: 1,
+      burstGap: 0,
+      pierce: 0,
+      bulletRadius: 3.3,
+      color: '#facc15',
+      shake: 1.4,
+      sfx: 'minigun',
+      shellColor: '#eab308',
+      barrelLen: 32,
+    },
+    {
+      id: 'flamer',
+      name: 'Pyro Cannon',
+      dmg: 14,
+      rof: 7.8,
+      pellets: 2,
+      spreadDeg: 22.0,
+      bulletSpeed: 640,
+      range: 240,
+      rangeLabel: 'SHORT',
+      bulletRangeMult: 1.12,
+      mag: 42,
+      reload: 1.65,
+      knockback: 52,
+      baseAimDeg: 12,
+      burst: 1,
+      burstGap: 0,
+      pierce: 2,
+      splash: 34,
+      bulletRadius: 5.8,
+      color: '#fb923c',
+      shake: 1.2,
+      sfx: 'flamer',
+      shellColor: '#f97316',
+      barrelLen: 25,
+    },
+    {
+      id: 'launcher',
+      name: 'Mortar Launcher',
+      dmg: 56,
+      rof: 0.95,
+      pellets: 1,
+      spreadDeg: 1.8,
+      bulletSpeed: 760,
+      range: 520,
+      rangeLabel: 'MID-LONG',
+      bulletRangeMult: 1.12,
+      mag: 4,
+      reload: 1.95,
+      knockback: 360,
+      baseAimDeg: 9,
+      burst: 1,
+      burstGap: 0,
+      pierce: 0,
+      splash: 92,
+      bulletRadius: 7.0,
+      color: '#f87171',
+      shake: 7.0,
+      sfx: 'launcher',
+      shellColor: '#ef4444',
+      barrelLen: 30,
+    },
   ];
   const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w, i) => [w.id, { ...w, idx: i }]));
 
@@ -186,6 +288,12 @@
     { id: 'damage',     name: 'Hollow Points',    icon: '▲', tier: 'common',    desc: '+22% weapon damage and +6% critical hit chance (2x dmg).' },
     { id: 'mag',        name: 'Tactical Mag',     icon: '▤', tier: 'common',    desc: '+30% magazine capacity and -18% reload duration.' },
     { id: 'medic',      name: 'Field Medic',      icon: '♥', tier: 'common',    desc: '+25 Max HP, instant heal +30, and +40% faster teammate revive.' },
+    { id: 'rapidfire',  name: 'Hair Trigger',     icon: '⇶', tier: 'rare',      desc: '+14% weapon fire rate per rank for sustained DPS.' },
+    { id: 'cryo',       name: 'Cryo Rounds',      icon: '❄', tier: 'rare',      desc: 'Hits chill & slow zombies by 28% per rank (up to 65%) for 1.8s.' },
+    { id: 'explosive',  name: 'Frag Rounds',      icon: '✹', tier: 'epic',      desc: 'Critical hits detonate in an AoE blast dealing bonus splash damage.' },
+    { id: 'reloadnova', name: 'EMP Reload',       icon: '◉', tier: 'epic',      desc: 'Finishing a reload triggers an EMP shockwave damaging & pushing back foes.' },
+    { id: 'armor',      name: 'Kevlar Weave',     icon: '⛨', tier: 'common',    desc: '-12% incoming damage per rank (up to 60%) and +15 Max HP.' },
+    { id: 'magnet',     name: 'XP Harvester',     icon: '⊕', tier: 'common',    desc: '+45% XP gem pickup radius and +12% XP value per rank.' },
     { id: 'weapon_upg', name: 'Arsenal Drop',     icon: '★', tier: 'legendary', desc: 'Upgrade your weapon rarity tier or equip a high-grade firearm.' },
   ];
   const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
@@ -350,7 +458,7 @@
       rarityIdx: clamp(rarityIdx || 0, 0, RARITIES.length - 1),
       rarity: rar,
       dmg: Math.round(base.dmg * rar.dmgMult * (1 + dmgRank * 0.22)),
-      rof: base.rof * rar.rofMult,
+      rof: base.rof * rar.rofMult * (1 + (upg.rapidfire || 0) * 0.14),
       range: effRange,
       autoFireRange,
       bulletRange,
@@ -366,7 +474,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.1.1';
+  const GAME_VERSION = 'v8.4.0';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -376,11 +484,13 @@
         if (parsed && typeof parsed === 'object') {
           if (parsed.stickMode !== 'twozone') parsed.stickMode = 'auto';
           if (parsed.smartAim === undefined) parsed.smartAim = true;
+          if (typeof parsed.runsPlayed !== 'number') parsed.runsPlayed = 0;
+          if (typeof parsed.lifetimeKills !== 'number') parsed.lifetimeKills = 0;
           return parsed;
         }
       }
     } catch (_) {}
-    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, smartAim: true, stickMode: 'auto' };
+    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, runsPlayed: 0, lifetimeKills: 0, smartAim: true, stickMode: 'auto' };
   }
   function persistSave() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
@@ -514,6 +624,25 @@
           if (!this.canPlay('plas', 0.05)) return;
           this.playTone('sawtooth', 980, 180, 0.13, 0.08);
           this.playTone('sine', 640, 260, 0.12, 0.09);
+          break;
+        case 'railgun':
+          if (!this.canPlay('rail', 0.06)) return;
+          this.playTone('sawtooth', 1480, 140, 0.22, 0.12);
+          this.playNoise(0.14, 2600, 1.5, 0.16, 'bandpass');
+          break;
+        case 'minigun':
+          if (!this.canPlay('mini', 0.03)) return;
+          this.playNoise(0.05, 1600, 1.0, 0.12, 'bandpass');
+          this.playTone('square', 280, 95, 0.04, 0.05);
+          break;
+        case 'flamer':
+          if (!this.canPlay('flm', 0.05)) return;
+          this.playNoise(0.11, 480, 0.7, 0.11, 'lowpass');
+          break;
+        case 'launcher':
+          if (!this.canPlay('lnch', 0.08)) return;
+          this.playTone('sine', 190, 46, 0.26, 0.16);
+          this.playNoise(0.18, 620, 0.9, 0.18, 'lowpass');
           break;
         case 'hit':
           if (!this.canPlay('hit', 0.045)) return;
@@ -710,6 +839,10 @@
     pauseKills: el('pauseKills'),
     pauseLevel: el('pauseLevel'),
     pauseStickModeBtn: el('pauseStickModeBtn'),
+    pauseLoadoutGrid: el('pauseLoadoutGrid'),
+    pauseStatsGrid: el('pauseStatsGrid'),
+    pauseUpgCount: el('pauseUpgCount'),
+    pauseUpgradesList: el('pauseUpgradesList'),
     resumeBtn: el('resumeBtn'),
     quitToLobbyBtn: el('quitToLobbyBtn'),
 
@@ -2207,7 +2340,11 @@
   }
 
   function updateBestDisplay() {
-    dom.menuBestWave.textContent = `WAVE ${saveData.bestWave || 0} · ${saveData.bestKills || 0} KILLS`;
+    const runs = saveData.runsPlayed || 0;
+    const totK = saveData.lifetimeKills || 0;
+    dom.menuBestWave.textContent = runs > 0
+      ? `WAVE ${saveData.bestWave || 0} · ${saveData.bestKills || 0} BEST · ${runs} RUNS · ${totK} TOTAL`
+      : `WAVE ${saveData.bestWave || 0} · ${saveData.bestKills || 0} KILLS`;
   }
 
   // ==================== 14. WAVES & SPAWNING (HOST / SOLO) ====================
@@ -2552,6 +2689,26 @@
         case 'medic':
           return pill('MAX HP', `${lp.maxHp} → <span class="stat-up">${lp.maxHp + 25}</span>`)
                + pill('INSTANT HEAL', `<span class="stat-up">+30 HP</span>`);
+        case 'rapidfire': {
+          const nxtWs = getWeaponStats(lp.weaponId, lp.rarityIdx, { ...upg, rapidfire: r + 1 });
+          return pill('FIRE RATE', `${curWs.rof.toFixed(1)}/s → <span class="stat-up">${nxtWs.rof.toFixed(1)}/s</span>`)
+               + pill('BONUS ROF', `+${r * 14}% → <span class="stat-up">+${(r + 1) * 14}%</span>`);
+        }
+        case 'cryo':
+          return pill('SLOW POWER', `-${Math.min(65, r * 28)}% → <span class="stat-up">-${Math.min(65, (r + 1) * 28)}%</span>`)
+               + pill('DURATION', `<span class="stat-up">1.8s</span>`);
+        case 'explosive':
+          return pill('BLAST RAD', `${r ? 68 + r * 18 : 0} → <span class="stat-up">${68 + (r + 1) * 18}px</span>`)
+               + pill('CRIT SPLASH', `<span class="stat-up">${Math.round((0.4 + (r + 1) * 0.15) * 100)}% DMG</span>`);
+        case 'reloadnova':
+          return pill('EMP RADIUS', `${r ? 115 + r * 28 : 0} → <span class="stat-up">${115 + (r + 1) * 28}px</span>`)
+               + pill('NOVA DMG', `${r ? 30 + r * 20 : 0} → <span class="stat-up">${30 + (r + 1) * 20}</span>`);
+        case 'armor':
+          return pill('DMG REDUCE', `-${Math.min(60, r * 12)}% → <span class="stat-up">-${Math.min(60, (r + 1) * 12)}%</span>`)
+               + pill('MAX HP', `${lp.maxHp} → <span class="stat-up">${lp.maxHp + 15}</span>`);
+        case 'magnet':
+          return pill('PULL RANGE', `${Math.round(135 * (1 + r * 0.45))} → <span class="stat-up">${Math.round(135 * (1 + (r + 1) * 0.45))}px</span>`)
+               + pill('XP BONUS', `+${r * 12}% → <span class="stat-up">+${(r + 1) * 12}%</span>`);
         default:
           return '';
       }
@@ -2625,6 +2782,9 @@
       if (opt.id === 'medic') {
         p.maxHp += 25;
         p.hp = Math.min(p.maxHp, p.hp + 30);
+      } else if (opt.id === 'armor') {
+        p.maxHp += 15;
+        p.hp = Math.min(p.maxHp, p.hp + 15);
       } else if (opt.id === 'mag') {
         const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
         p.mag = ws.mag;
@@ -3041,7 +3201,10 @@
 
   function damagePlayer(p, amount) {
     if (p.state !== 'alive' || p.invuln > 0) return;
-    p.hp = Math.max(0, p.hp - amount);
+    const armorRank = (p.upgrades && p.upgrades.armor) || 0;
+    const dmgMult = Math.max(0.4, 1 - armorRank * 0.12);
+    const effDmg = Math.max(1, Math.round(amount * dmgMult));
+    p.hp = Math.max(0, p.hp - effDmg);
     p.invuln = 0.52;
     p.flash = 0.14;
     if (p.id === game.localId) {
@@ -3078,11 +3241,13 @@
     const lp = getLocalPlayer();
     const isBest = game.wave > (saveData.bestWave || 0) ||
       (game.wave === (saveData.bestWave || 0) && game.totalKills > (saveData.bestKills || 0));
+    saveData.runsPlayed = (saveData.runsPlayed || 0) + 1;
+    saveData.lifetimeKills = (saveData.lifetimeKills || 0) + (game.totalKills || 0);
     if (isBest) {
       saveData.bestWave = game.wave;
       saveData.bestKills = game.totalKills;
-      persistSave();
     }
+    persistSave();
     const stats = {
       wave: game.wave,
       kills: game.totalKills,
@@ -3255,6 +3420,22 @@
         if (p.reloadTimer <= 0) {
           p.reloading = false;
           p.ammo = ws.mag;
+          const novaRank = (p.upgrades && p.upgrades.reloadnova) || 0;
+          if (novaRank > 0) {
+            const rad = 115 + novaRank * 28;
+            const ndmg = 30 + novaRank * 20;
+            shockRings.push({ x: p.x, y: p.y, r: 10, maxR: rad, color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+            sfx.play('shock');
+            if (game.mode === 'host') game.pendingEvents.push({ k: 'ring', x: p.x, y: p.y, r: rad, c: '#38bdf8' });
+            for (const z of game.zombies) {
+              if (z.hp <= 0) continue;
+              const d = dist(p.x, p.y, z.x, z.y);
+              if (d <= rad) {
+                const ang = Math.atan2(z.y - p.y, z.x - p.x);
+                damageZombie(z, ndmg, p, Math.cos(ang), Math.sin(ang), 240, '#38bdf8', false);
+              }
+            }
+          }
         }
       } else {
         // Burst continuation
@@ -3352,6 +3533,25 @@
             }
           }
 
+          if (attacker && attacker.upgrades.cryo) {
+            const cRank = attacker.upgrades.cryo;
+            z.chillTimer = 1.8;
+            z.chillMult = Math.max(0.35, 1 - cRank * 0.28);
+          }
+
+          if (b.crit && attacker && attacker.upgrades.explosive) {
+            const eRank = attacker.upgrades.explosive;
+            const eRad = 68 + eRank * 18;
+            const eDmg = Math.round(b.dmg * (0.4 + eRank * 0.15));
+            shockRings.push({ x: b.x, y: b.y, r: 8, maxR: eRad, color: '#fb923c', life: 0.24, maxLife: 0.24 });
+            for (const z2 of game.zombies) {
+              if (z2.id === z.id || z2.hp <= 0) continue;
+              if (distSq(b.x, b.y, z2.x, z2.y) <= eRad * eRad) {
+                damageZombie(z2, eDmg, attacker, 0, 0, 120, '#fb923c', false);
+              }
+            }
+          }
+
           if (attacker && attacker.upgrades.lightning && Math.random() < 0.48) {
             triggerChainLightning(z, attacker, attacker.upgrades.lightning);
           }
@@ -3406,12 +3606,15 @@
       z.ang = Math.atan2(dy, dx);
 
       // Spitter ranged telegraph attack
+      if (z.chillTimer > 0) z.chillTimer -= dt;
+      const effChill = z.chillTimer > 0 ? (z.chillMult || 0.72) : 1;
+      const zSpd = z.speed * effChill;
       if (z.typeIdx === 3) {
         z.spitCd -= dt;
         const idealMin = 240;
         const moveMul = d < idealMin ? -0.45 : d > 360 ? 1.0 : 0.15;
-        z.x += (dx * z.speed * moveMul + z.vx) * dt;
-        z.y += (dy * z.speed * moveMul + z.vy) * dt;
+        z.x += (dx * zSpd * moveMul + z.vx) * dt;
+        z.y += (dy * zSpd * moveMul + z.vy) * dt;
         if (z.spitCd <= 0.65 && d < 560) z.stateFlag = 1;
         if (z.spitCd <= 0 && d < 560) {
           z.spitCd = rand(2.9, 4.1);
@@ -3424,8 +3627,8 @@
       } else if (z.typeIdx === 4) {
         // Alpha Brute boss: periodically slams shockwave!
         z.slamCd -= dt;
-        z.x += (dx * z.speed + z.vx) * dt;
-        z.y += (dy * z.speed + z.vy) * dt;
+        z.x += (dx * zSpd + z.vx) * dt;
+        z.y += (dy * zSpd + z.vy) * dt;
         if (z.slamCd <= 0.7 && d < 175) z.stateFlag = 1;
         if (z.slamCd <= 0 && d < 160) {
           z.slamCd = 4.6;
@@ -3439,8 +3642,8 @@
           }
         }
       } else {
-        z.x += (dx * z.speed + z.vx) * dt;
-        z.y += (dy * z.speed + z.vy) * dt;
+        z.x += (dx * zSpd + z.vx) * dt;
+        z.y += (dy * zSpd + z.vy) * dt;
       }
 
       // Decay knockback velocity
@@ -3518,21 +3721,24 @@
       g.vx *= Math.pow(0.05, dt);
       g.vy *= Math.pow(0.05, dt);
 
+      const bestMagRank = game.players.reduce((m, p) => Math.max(m, (p.upgrades && p.upgrades.magnet) || 0), 0);
+      const maxPullR = 135 * (1 + bestMagRank * 0.45);
       let nearest = null;
-      let minD = 135;
+      let minD = maxPullR;
       for (const p of game.players) {
         if (p.state === 'dead') continue;
         const d = dist(g.x, g.y, p.x, p.y);
         if (d < minD) { minD = d; nearest = p; }
       }
       if (nearest) {
-        const pull = (1 - minD / 135) * 440 + 180;
+        const pull = (1 - minD / maxPullR) * 480 + 190;
         const ang = Math.atan2(nearest.y - g.y, nearest.x - g.x);
         g.x += Math.cos(ang) * pull * dt;
         g.y += Math.sin(ang) * pull * dt;
         if (minD < nearest.radius + 14) {
           g.active = false;
-          game.xp += g.val;
+          const xpMult = 1 + bestMagRank * 0.12;
+          game.xp += Math.round(g.val * xpMult);
           sfx.play('xp');
           if (game.mode === 'host') game.pendingEvents.push({ k: 'sfx', s: 'xp' });
           if (!game.draftActive && game.xp >= game.xpToNext) {
@@ -4368,7 +4574,7 @@
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = RARITIES[p.rarityIdx].color;
       ctx.lineWidth = 1.6;
-      const wThick = ws.id === 'shotgun' || ws.id === 'plasma' ? 8 : ws.id === 'smg' ? 5.5 : 6;
+      const wThick = (ws.id === 'launcher' || ws.id === 'minigun') ? 9.5 : (ws.id === 'shotgun' || ws.id === 'plasma' || ws.id === 'flamer') ? 8 : ws.id === 'smg' ? 5.5 : 6;
       ctx.fillRect(6, -wThick * 0.5 + 7, ws.barrelLen, wThick);
       ctx.strokeRect(6, -wThick * 0.5 + 7, ws.barrelLen, wThick);
 
@@ -4869,6 +5075,14 @@
           return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M2 11l6-2v4l-6 1z"/><rect x="8" y="6.5" width="20" height="3.6" rx="0.8"/><rect x="28" y="7.4" width="6" height="1.8" rx="0.5"/><rect x="13" y="10" width="3" height="5" rx="0.6"/><path d="M18 10h2.8l-1 6h-2.5z"/><rect x="13" y="4.2" width="7" height="2" rx="0.5" opacity=".8"/></svg>';
         case 'plasma':
           return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M3 11l5-3v4l-5 1z"/><rect x="8" y="5.5" width="19" height="5" rx="1.4"/><circle cx="29" cy="8" r="2.6" opacity=".9"/><rect x="13" y="10.5" width="3" height="4.8" rx="0.6"/><rect x="18" y="7" width="6" height="2" fill="#0b111c" opacity=".65"/></svg>';
+        case 'railgun':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M2 10.5l6-2.5v3.5l-6 1z"/><rect x="8" y="6" width="12" height="4.2" rx="0.8"/><rect x="20" y="6.2" width="14" height="1.5" rx="0.4"/><rect x="20" y="8.8" width="14" height="1.5" rx="0.4"/><rect x="12" y="10.2" width="3" height="5" rx="0.6"/><rect x="11" y="3.8" width="8" height="1.9" rx="0.5" opacity=".85"/></svg>';
+        case 'minigun':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="4" y="5.5" width="15" height="6.2" rx="1.2"/><rect x="19" y="5.8" width="15" height="1.5" rx="0.4"/><rect x="19" y="7.9" width="15" height="1.5" rx="0.4"/><rect x="19" y="10" width="15" height="1.5" rx="0.4"/><rect x="9" y="11.7" width="6" height="4.2" rx="0.8" opacity=".85"/><rect x="6" y="3.2" width="7" height="2" rx="0.5" opacity=".75"/></svg>';
+        case 'flamer':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="5" y="6.2" width="17" height="4.8" rx="1"/><rect x="22" y="7.2" width="10" height="2.6" rx="0.6"/><circle cx="15" cy="13.2" r="3" opacity=".85"/><rect x="29" y="5.8" width="4" height="5.4" rx="1" opacity=".8"/></svg>';
+        case 'launcher':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="3" y="5.5" width="28" height="6.2" rx="1.8"/><rect x="31" y="6.8" width="3" height="3.6" rx="0.6"/><rect x="12" y="11.7" width="3.5" height="4.5" rx="0.6"/><rect x="20" y="11.7" width="3.2" height="4" rx="0.6" opacity=".8"/><rect x="10" y="3.3" width="6" height="2" rx="0.5" opacity=".8"/></svg>';
         default: // pistol
           return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="9" y="5" width="19" height="4.5" rx="1"/><rect x="27" y="6" width="3" height="2.4" rx="0.5"/><path d="M11 9.5h4.2l-1.5 6h-4z"/><rect x="15" y="9.5" width="3.5" height="2.2" opacity=".65"/></svg>';
       }
@@ -5000,6 +5214,60 @@
   }
 
   // ==================== 22. UI BINDINGS ====================
+  function renderPauseBuildInspector() {
+    const lp = getLocalPlayer();
+    if (!lp || !dom.pauseLoadoutGrid) return;
+    const upg = lp.upgrades || {};
+
+    // Loadout cards (Slot 1 & Slot 2)
+    dom.pauseLoadoutGrid.innerHTML = [0, 1].map((idx) => {
+      const isAct = (lp.activeSlot || 0) === idx;
+      const slot = (lp.weaponSlots && lp.weaponSlots[idx]) || (isAct ? { weaponId: lp.weaponId, rarityIdx: lp.rarityIdx } : null);
+      if (!slot) {
+        return `<div class="build-wep-box"><div class="build-wep-top"><span class="rarity-tag">SLOT ${idx + 1}</span></div><div class="build-wep-name" style="opacity:.5">Empty</div><div class="build-wep-stats">Pick up a crate</div></div>`;
+      }
+      const ws = getWeaponStats(slot.weaponId, slot.rarityIdx, upg);
+      const dps = Math.round(ws.dmg * ws.pellets * ws.rof);
+      return `<div class="build-wep-box${isAct ? ' is-active' : ''}">
+        <div class="build-wep-top">
+          <span class="rarity-tag rarity-${ws.rarity.key}">${ws.rarity.label}</span>
+          <span style="font-family:var(--mono);font-size:8px;color:${isAct ? '#00f0ff' : '#94a3b8'}">${isAct ? 'ACTIVE' : 'STOWED'}</span>
+        </div>
+        <div class="build-wep-name">${escapeHtml(ws.name)}</div>
+        <div class="build-wep-stats">DMG ${ws.dmg}${ws.pellets > 1 ? `×${ws.pellets}` : ''} · DPS ${dps}<br/>AIM ${Math.round(ws.aimConeHalfDeg * 2)}° · MAG ${ws.mag} · RLD ${ws.reload.toFixed(2)}s</div>
+      </div>`;
+    }).join('');
+
+    // Survivor Stats
+    const activeWs = getWeaponStats(lp.weaponId, lp.rarityIdx, upg);
+    const spdPct = (upg.speed || 0) * 12;
+    const critPct = Math.round(activeWs.critChance * 100);
+    const healKill = (upg.vampiric || 0) * 2;
+    const cell = (lbl, val) => `<div class="build-stat-cell"><span>${lbl}</span><strong>${val}</strong></div>`;
+    dom.pauseStatsGrid.innerHTML = [
+      cell('HP', `${Math.round(lp.hp)} / ${lp.maxHp}`),
+      cell('MOVE SPD', `+${spdPct}%`),
+      cell('DASH CD', `${(lp.dashMaxCd || 2.2).toFixed(2)}s`),
+      cell('CRIT CHANCE', `${critPct}%`),
+      cell('HEAL / KILL', `${healKill} HP`),
+      cell('ARMOR', `-${Math.min(60, (upg.armor || 0) * 12)}%`),
+      cell('DMG DEALT', `${Math.round(game.totalDamage || 0)}`),
+    ].join('');
+
+    // Upgrade list
+    const entries = Object.entries(upg).filter(([, v]) => v > 0);
+    const totalStacks = entries.reduce((acc, [, v]) => acc + v, 0);
+    if (dom.pauseUpgCount) dom.pauseUpgCount.textContent = String(totalStacks);
+    if (!entries.length) {
+      dom.pauseUpgradesList.innerHTML = '<span class="build-empty">No upgrades yet — level up to build your loadout.</span>';
+    } else {
+      dom.pauseUpgradesList.innerHTML = entries.map(([id, v]) => {
+        const u = UPGRADE_BY_ID[id];
+        return `<span class="build-upg-pill">${u ? u.icon : '★'} ${escapeHtml(u ? u.name : id)} <span style="color:var(--cyan)">Lv.${v}</span></span>`;
+      }).join('');
+    }
+  }
+
   function togglePause() {
     if (game.mode === 'solo') {
       if (game.phase === 'playing') {
@@ -5010,6 +5278,7 @@
         dom.pauseWave.textContent = game.wave;
         dom.pauseKills.textContent = game.totalKills;
         dom.pauseLevel.textContent = game.level;
+        renderPauseBuildInspector();
         dom.pauseOverlay.classList.remove('hidden');
       } else if (game.phase === 'paused') {
         game.phase = 'playing';
@@ -5023,6 +5292,7 @@
         dom.pauseWave.textContent = game.wave;
         dom.pauseKills.textContent = game.totalKills;
         dom.pauseLevel.textContent = game.level;
+        renderPauseBuildInspector();
         dom.pauseOverlay.classList.remove('hidden');
       } else {
         dom.pauseOverlay.classList.add('hidden');

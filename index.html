@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="Dead Sector" />
   <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css?v=8.1.1" />
+  <link rel="stylesheet" href="style.css?v=8.4.0" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js?v=8.1.1" defer></script>
+  <script src="game.js?v=8.4.0" defer></script>
 </head>
 <body>
   <div id="app">
@@ -54,7 +54,7 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.1.1</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.4.0</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
@@ -365,21 +365,31 @@
     <!-- ======================== PAUSE / MENU MODAL ======================== -->
     <div id="pauseOverlay" class="screen-overlay hidden">
       <div class="modal-backdrop"></div>
-      <div class="card compact-modal">
-        <h2 id="pauseTitle">PAUSED</h2>
-        <p id="pauseSub" class="muted">Simulation paused. Ready when you are.</p>
-        <div class="modal-stats">
-          <div><span>WAVE</span><strong id="pauseWave">1</strong></div>
-          <div><span>KILLS</span><strong id="pauseKills">0</strong></div>
-          <div><span>LEVEL</span><strong id="pauseLevel">1</strong></div>
+      <div class="card compact-modal pause-build-modal">
+        <div class="pause-col-left">
+          <h2 id="pauseTitle">PAUSED</h2>
+          <p id="pauseSub" class="muted">Simulation paused. Ready when you are.</p>
+          <div class="modal-stats">
+            <div><span>WAVE</span><strong id="pauseWave">1</strong></div>
+            <div><span>KILLS</span><strong id="pauseKills">0</strong></div>
+            <div><span>LEVEL</span><strong id="pauseLevel">1</strong></div>
+          </div>
+          <div class="pause-setting-row">
+            <span class="pause-setting-label">RIGHT STICK</span>
+            <button id="pauseStickModeBtn" class="btn btn-ghost btn-xs" type="button">AUTO</button>
+          </div>
+          <div class="modal-actions">
+            <button id="resumeBtn" class="btn btn-primary" type="button">RESUME</button>
+            <button id="quitToLobbyBtn" class="btn btn-ghost" type="button">RETURN TO LOBBY</button>
+          </div>
         </div>
-        <div class="pause-setting-row">
-          <span class="pause-setting-label">RIGHT STICK</span>
-          <button id="pauseStickModeBtn" class="btn btn-ghost btn-xs" type="button">AUTO</button>
-        </div>
-        <div class="modal-actions">
-          <button id="resumeBtn" class="btn btn-primary" type="button">RESUME</button>
-          <button id="quitToLobbyBtn" class="btn btn-ghost" type="button">RETURN TO LOBBY</button>
+        <div class="pause-col-right" id="pauseBuildPanel">
+          <div class="build-section-title">LOADOUT</div>
+          <div id="pauseLoadoutGrid" class="build-loadout-grid"></div>
+          <div class="build-section-title">SURVIVOR STATS</div>
+          <div id="pauseStatsGrid" class="build-stats-grid"></div>
+          <div class="build-section-title">UPGRADES <span id="pauseUpgCount" class="build-count">0</span></div>
+          <div id="pauseUpgradesList" class="build-upgrades-list"></div>
         </div>
       </div>
     </div>
