@@ -28,10 +28,10 @@
   ];
 
   const RARITIES = [
-    { key: 'common', label: 'COMMON', color: '#cbd5e1', dmgMult: 1.0, rofMult: 1.0, magMult: 1.0, rldMult: 1.0, aimBonusDeg: 0, trackSpeed: 7.0, weight: 50 },
-    { key: 'rare', label: 'RARE', color: '#38bdf8', dmgMult: 1.28, rofMult: 1.12, magMult: 1.16, rldMult: 0.92, aimBonusDeg: 10, trackSpeed: 11.5, weight: 30 },
-    { key: 'epic', label: 'EPIC', color: '#c084fc', dmgMult: 1.62, rofMult: 1.25, magMult: 1.32, rldMult: 0.84, aimBonusDeg: 21, trackSpeed: 16.5, weight: 15 },
-    { key: 'legendary', label: 'LEGENDARY', color: '#fbbf24', dmgMult: 2.08, rofMult: 1.40, magMult: 1.50, rldMult: 0.76, aimBonusDeg: 33, trackSpeed: 24.0, weight: 5 },
+    { key: 'common', label: 'COMMON', color: '#cbd5e1', dmgMult: 1.0, rofMult: 1.0, magMult: 1.0, rldMult: 1.0, rangeMult: 1.00, aimBonusDeg: 0, trackSpeed: 7.0, weight: 50 },
+    { key: 'rare', label: 'RARE', color: '#38bdf8', dmgMult: 1.28, rofMult: 1.12, magMult: 1.16, rldMult: 0.92, rangeMult: 1.05, aimBonusDeg: 10, trackSpeed: 11.5, weight: 30 },
+    { key: 'epic', label: 'EPIC', color: '#c084fc', dmgMult: 1.62, rofMult: 1.25, magMult: 1.32, rldMult: 0.84, rangeMult: 1.10, aimBonusDeg: 21, trackSpeed: 16.5, weight: 15 },
+    { key: 'legendary', label: 'LEGENDARY', color: '#fbbf24', dmgMult: 2.08, rofMult: 1.40, magMult: 1.50, rldMult: 0.76, rangeMult: 1.16, aimBonusDeg: 33, trackSpeed: 24.0, weight: 5 },
   ];
   const RARITY_BY_KEY = Object.fromEntries(RARITIES.map((r, i) => [r.key, { ...r, idx: i }]));
 
@@ -45,6 +45,7 @@
       spreadDeg: 2.2,
       bulletSpeed: 980,
       range: 640,
+      autoFireFrac: 0.88,
       mag: 14,
       reload: 1.05,
       knockback: 145,
@@ -68,6 +69,7 @@
       spreadDeg: 6.2,
       bulletSpeed: 940,
       range: 540,
+      autoFireFrac: 0.84,
       mag: 34,
       reload: 1.30,
       knockback: 72,
@@ -91,6 +93,7 @@
       spreadDeg: 18.0,
       bulletSpeed: 840,
       range: 360,
+      autoFireFrac: 0.80,
       mag: 7,
       reload: 1.50,
       knockback: 260,
@@ -114,6 +117,7 @@
       spreadDeg: 1.6,
       bulletSpeed: 1120,
       range: 700,
+      autoFireFrac: 0.90,
       mag: 24,
       reload: 1.35,
       knockback: 120,
@@ -137,6 +141,7 @@
       spreadDeg: 1.2,
       bulletSpeed: 880,
       range: 680,
+      autoFireFrac: 0.90,
       mag: 18,
       reload: 1.55,
       knockback: 175,
@@ -332,12 +337,16 @@
     const chipRank = upg.smartchip || 0;
     const pierceRank = upg.pierce || 0;
     const multiRank = upg.multishot || 0;
+    const effRange = Math.round(base.range * (rar.rangeMult || 1));
+    const autoFireRange = Math.round(effRange * (base.autoFireFrac || 0.88));
     return {
       ...base,
       rarityIdx: clamp(rarityIdx || 0, 0, RARITIES.length - 1),
       rarity: rar,
       dmg: Math.round(base.dmg * rar.dmgMult * (1 + dmgRank * 0.22)),
       rof: base.rof * rar.rofMult,
+      range: effRange,
+      autoFireRange,
       mag: Math.max(1, Math.round(base.mag * rar.magMult * (1 + magRank * 0.30))),
       reload: Math.max(0.45, base.reload * rar.rldMult * Math.pow(0.82, magRank)),
       aimConeHalfDeg: Math.min(65, base.baseAimDeg + rar.aimBonusDeg + chipRank * 11),
@@ -1219,7 +1228,7 @@
       kills: 0,
       damage: 0,
       // Latest input frame (for host sim)
-      inMx: 0, inMy: 0, inRawAim: 0, inFire: false, inDash: false, inRld: false, inSmart: true,
+      inMx: 0, inMy: 0, inRawAim: 0, inFire: false, inAutoFire: false, inDash: false, inRld: false, inSmart: true,
     };
     return p;
   }
@@ -1504,6 +1513,7 @@
       p.inMy = clamp(+msg.my || 0, -1, 1);
       p.inRawAim = Number.isFinite(msg.ra) ? msg.ra : p.aimAngle;
       p.inFire = !!msg.f;
+      p.inAutoFire = !!msg.af;
       p.inSmart = msg.sa !== false;
       if (msg.d) p.inDash = true;
       if (msg.r) p.inRld = true;
@@ -1804,7 +1814,9 @@
   function findSmartTarget(p, rawAimAngle, wStats) {
     if (!wStats.aimConeHalfDeg || game.zombies.length === 0) return null;
     const halfCone = degToRad(wStats.aimConeHalfDeg);
-    const maxRangeSq = (wStats.range + 65) * (wStats.range + 65);
+    const barrelReach = wStats.range + (wStats.barrelLen || 22);
+    const maxRangeSq = (barrelReach + 36) * (barrelReach + 36);
+    const autoRange = wStats.autoFireRange || wStats.range;
 
     let best = null;
     let bestScore = Infinity;
@@ -1823,15 +1835,47 @@
       if (!hasLineOfSight(p.x, p.y, z.x, z.y)) continue;
 
       const d = Math.sqrt(d2);
+      if (d - z.radius > barrelReach) continue;
+
+      // Always prefer enemies already inside auto-fire range over further pre-lock targets
+      const inAutoRange = d - z.radius <= autoRange;
+      if (best && best.inAutoRange && !inAutoRange) continue;
+
       // Priority weighting: angular alignment + proximity + threat bonus
       const threatBonus = z.typeIdx === 4 ? -95 : z.typeIdx === 3 ? -55 : z.typeIdx === 1 ? -35 : 0;
       const score = diff * 260 + d * 0.42 + threatBonus;
-      if (score < bestScore) {
+      if ((inAutoRange && (!best || !best.inAutoRange)) || score < bestScore) {
         bestScore = score;
-        best = { z, toZ, diff, d };
+        best = { z, toZ, diff, d, inAutoRange };
       }
     }
     return best;
+  }
+
+  function canAutoFire(p, ws, locked) {
+    if (game.zombies.length === 0) return false;
+    const autoRange = ws.autoFireRange || ws.range;
+    if (p.inSmart) {
+      if (!locked) return false;
+      if (locked.d - locked.z.radius > autoRange) return false;
+      const alignTol = degToRad(Math.max(12, ws.spreadDeg * 0.8));
+      return locked.d <= 85 || Math.abs(angleDiff(p.aimAngle, locked.toZ)) <= alignTol;
+    }
+    // Raw-aim touch stick: still don't waste ammo shooting empty air
+    const baseHalf = degToRad(Math.max(10, ws.spreadDeg * 0.75 + 4));
+    for (let i = 0; i < game.zombies.length; i++) {
+      const z = game.zombies[i];
+      if (z.hp <= 0) continue;
+      const d2 = distSq(p.x, p.y, z.x, z.y);
+      const maxEdge = autoRange + z.radius;
+      if (d2 > maxEdge * maxEdge) continue;
+      const d = Math.sqrt(d2);
+      const toZ = Math.atan2(z.y - p.y, z.x - p.x);
+      const angTol = baseHalf + Math.atan2(z.radius, Math.max(1, d));
+      if (Math.abs(angleDiff(p.aimAngle, toZ)) > angTol) continue;
+      if (hasLineOfSight(p.x, p.y, z.x, z.y)) return true;
+    }
+    return false;
   }
 
   // ==================== 16. UPGRADE DRAFT & CRATES ====================
@@ -1855,7 +1899,7 @@
             name: `${nextR.label} ${WEAPON_BY_ID[p.weaponId].name}`,
             icon: '★',
             tier: nextR.key,
-            desc: `Upgrade current weapon to ${nextR.label}: higher damage, fire rate, and +${nextR.aimBonusDeg - RARITIES[p.rarityIdx].aimBonusDeg}° Smart-Aim cone.`,
+            desc: `Upgrade current weapon to ${nextR.label}: higher damage, fire rate, range, and +${nextR.aimBonusDeg - RARITIES[p.rarityIdx].aimBonusDeg}° Smart-Aim cone.`,
           });
         } else {
           const w = altW[randInt(0, altW.length - 1)];
@@ -2485,7 +2529,7 @@
               p.burstLeft = 0;
             }
           }
-        } else if (p.inFire && p.fireCd <= 0 && p.ammo > 0) {
+        } else if ((p.inFire || (p.inAutoFire && canAutoFire(p, ws, locked))) && p.fireCd <= 0 && p.ammo > 0) {
           fireWeaponShot(p, ws);
           p.fireCd = 1 / ws.rof;
           if (ws.burst > 1 && p.ammo > 0) {
@@ -2803,9 +2847,10 @@
 
     let rawAim = input.lastRawAim;
     let firing = false;
+    let autoFire = false;
     if (input.rightStick.active && input.rightStick.mag >= 0.14) {
       rawAim = input.rightStick.angle;
-      firing = true;
+      autoFire = true;
     } else if (!input.isTouch && input.mouseMoved) {
       const mw = screenToWorld(input.mouseX, input.mouseY);
       rawAim = Math.atan2(mw.y - lp.y, mw.x - lp.x);
@@ -2820,6 +2865,7 @@
     lp.inMy = my;
     lp.inRawAim = rawAim;
     lp.inFire = firing;
+    lp.inAutoFire = autoFire;
     lp.inSmart = game.smartAimEnabled;
     if (input.dashQueued) { lp.inDash = true; input.dashQueued = false; }
     if (input.reloadQueued) { lp.inRld = true; input.reloadQueued = false; }
@@ -3000,6 +3046,7 @@
         my: +lp.inMy.toFixed(2),
         ra: +lp.inRawAim.toFixed(2),
         f: lp.inFire ? 1 : 0,
+        af: lp.inAutoFire ? 1 : 0,
         sa: lp.inSmart,
         d: lp.inDash ? 1 : 0,
         r: lp.inRld ? 1 : 0,
@@ -3334,7 +3381,7 @@
     const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
     const halfRad = degToRad(ws.aimConeHalfDeg);
     const rawAng = p.id === game.localId ? input.lastRawAim : p.aimAngle;
-    const coneLen = Math.min(340, ws.range * 0.62);
+    const coneLen = Math.min(ws.autoFireRange, 400);
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -3360,6 +3407,15 @@
     ctx.moveTo(Math.cos(rawAng + halfRad) * 26, Math.sin(rawAng + halfRad) * 26);
     ctx.lineTo(Math.cos(rawAng + halfRad) * coneLen * 0.8, Math.sin(rawAng + halfRad) * coneLen * 0.8);
     ctx.stroke();
+    if (ws.autoFireRange <= 400) {
+      ctx.strokeStyle = baseHex + '55';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, coneLen, rawAng - halfRad, rawAng + halfRad);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
     // Lock-on bracket reticle on targeted zombie
@@ -3880,10 +3936,13 @@
       ctx.stroke();
       ctx.restore();
 
+      const ws = lp ? getWeaponStats(lp.weaponId, lp.rarityIdx, lp.upgrades) : null;
+      const previewLock = lp && ws && lp.inSmart ? findSmartTarget(lp, input.lastRawAim, ws) : null;
+      const isArmedFiring = !!(lp && ws && s.mag >= 0.14 && canAutoFire(lp, ws, previewLock));
       ctx.save();
-      ctx.fillStyle = s.mag >= 0.14 ? col : 'rgba(255,255,255,0.5)';
+      ctx.fillStyle = isArmedFiring ? col : 'rgba(255,255,255,0.45)';
       ctx.shadowColor = col;
-      ctx.shadowBlur = s.mag >= 0.14 ? 14 : 0;
+      ctx.shadowBlur = isArmedFiring ? 16 : 0;
       ctx.beginPath();
       ctx.arc(s.curX, s.curY, 19, 0, Math.PI * 2);
       ctx.fill();
