@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v7.0';
+  const GAME_VERSION = 'v8.0';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -853,7 +853,10 @@
       rt: 0,
       prevButtons: [],
       prevNavX: 0,
+      prevNavY: 0,
       draftIndex: 0,
+      menuIndex: 0,
+      lastMenuId: '',
       rumbleCd: 0,
       gameOverLock: 0,
       warnedNonStandard: false,
@@ -870,6 +873,7 @@
     if (input.isGamepad === flag) return;
     input.isGamepad = flag;
     document.body.classList.toggle('is-gamepad', flag);
+    if (!flag) { clearMenuGamepadHighlight(); input.gamepad.lastMenuId = ''; }
     if (flag) {
       input.leftStick.active = false;
       input.leftStick.pointerId = -1;
@@ -930,11 +934,64 @@
     return { x: (x / mag) * norm, y: (y / mag) * norm, mag: norm };
   }
 
+  function clearMenuGamepadHighlight() {
+    document.querySelectorAll('.gp-focused').forEach((n) => n.classList.remove('gp-focused'));
+  }
+
   function updateDraftGamepadHighlight() {
+    clearMenuGamepadHighlight();
     const cards = dom.upgradeCards.querySelectorAll('.upg-card');
     if (!cards.length) return;
     input.gamepad.draftIndex = clamp(input.gamepad.draftIndex, 0, cards.length - 1);
     cards.forEach((c, i) => c.classList.toggle('gp-focused', i === input.gamepad.draftIndex));
+  }
+
+  function getActiveMenuContext() {
+    if (game.draftActive) return null;
+    if (!dom.disconnectOverlay.classList.contains('hidden')) {
+      return { id: 'disconnect', root: dom.disconnectOverlay, backBtn: dom.disconnectLobbyBtn, defaultBtn: dom.disconnectSoloBtn };
+    }
+    if (!dom.gameOverOverlay.classList.contains('hidden')) {
+      return { id: 'gameover', root: dom.gameOverOverlay, backBtn: dom.goLobbyBtn, defaultBtn: dom.playAgainBtn };
+    }
+    if (!dom.pauseOverlay.classList.contains('hidden')) {
+      return { id: 'pause', root: dom.pauseOverlay, backBtn: null, defaultBtn: dom.resumeBtn };
+    }
+    if (!dom.lobbyOverlay.classList.contains('hidden')) {
+      if (!dom.stagingView.classList.contains('hidden')) {
+        return { id: 'staging', root: dom.stagingView, backBtn: dom.leaveRoomBtn, defaultBtn: dom.startMatchBtn };
+      }
+      return { id: 'menu', root: dom.lobbyOverlay, backBtn: null, defaultBtn: dom.playSoloBtn };
+    }
+    return null;
+  }
+
+  function getFocusableMenuButtons(root) {
+    if (!root) return [];
+    const list = Array.from(root.querySelectorAll('button'));
+    return list.filter((b) => {
+      if (b.disabled) return false;
+      if (b.classList.contains('hidden')) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  }
+
+  function updateMenuGamepadHighlight(ctx) {
+    const btns = getFocusableMenuButtons(ctx.root);
+    if (!btns.length) return null;
+    const gpState = input.gamepad;
+    if (gpState.lastMenuId !== ctx.id) {
+      gpState.lastMenuId = ctx.id;
+      const defIdx = ctx.defaultBtn ? btns.indexOf(ctx.defaultBtn) : -1;
+      gpState.menuIndex = defIdx >= 0 ? defIdx : 0;
+    }
+    gpState.menuIndex = clamp(gpState.menuIndex, 0, btns.length - 1);
+    document.querySelectorAll('.gp-focused').forEach((n) => {
+      if (n !== btns[gpState.menuIndex]) n.classList.remove('gp-focused');
+    });
+    if (input.isGamepad) btns[gpState.menuIndex].classList.add('gp-focused');
+    return btns[gpState.menuIndex];
   }
 
   function pollGamepad(rawDt) {
@@ -1038,16 +1095,22 @@
     const r3Just = gpJustPressed(gp, 11);   // Right stick click
     const leftJust = gpJustPressed(gp, 14) || (ls.x < -0.55 && gpState.prevNavX >= -0.55);
     const rightJust = gpJustPressed(gp, 15) || (ls.x > 0.55 && gpState.prevNavX <= 0.55);
+    const upJust = gpJustPressed(gp, 12) || (ls.y < -0.55 && gpState.prevNavY >= -0.55);
+    const downJust = gpJustPressed(gp, 13) || (ls.y > 0.55 && gpState.prevNavY <= 0.55);
     gpState.prevNavX = ls.x;
+    gpState.prevNavY = ls.y;
+
+    const menuCtx = getActiveMenuContext();
 
     if (game.draftActive) {
+      gpState.lastMenuId = 'draft';
       const cardCount = game.draftOptions.length;
       if (cardCount > 0) {
-        if (leftJust || lbJust) {
+        if (leftJust || upJust || lbJust) {
           gpState.draftIndex = (gpState.draftIndex - 1 + cardCount) % cardCount;
           sfx.play('click');
           updateDraftGamepadHighlight();
-        } else if (rightJust || rbJust) {
+        } else if (rightJust || downJust || rbJust) {
           gpState.draftIndex = (gpState.draftIndex + 1) % cardCount;
           sfx.play('click');
           updateDraftGamepadHighlight();
@@ -1055,30 +1118,55 @@
           selectDraftCard(gpState.draftIndex);
         }
       }
-    } else if (game.phase === 'playing') {
-      const pauseOpen = !dom.pauseOverlay.classList.contains('hidden');
-      if (startJust || (pauseOpen && bJust)) {
+    } else if (menuCtx) {
+      // Allow Start/B to close pause modal directly even in live co-op
+      if (menuCtx.id === 'pause' && (startJust || bJust)) {
         togglePause();
-      } else if (!pauseOpen) {
+        clearMenuGamepadHighlight();
+        gpState.lastMenuId = '';
+      } else {
+        const btns = getFocusableMenuButtons(menuCtx.root);
+        let focused = updateMenuGamepadHighlight(menuCtx);
+        if (btns.length > 0) {
+          if (rightJust || downJust || rbJust) {
+            gpState.menuIndex = (gpState.menuIndex + 1) % btns.length;
+            sfx.play('click');
+            focused = updateMenuGamepadHighlight(menuCtx);
+          } else if (leftJust || upJust || lbJust) {
+            gpState.menuIndex = (gpState.menuIndex - 1 + btns.length) % btns.length;
+            sfx.play('click');
+            focused = updateMenuGamepadHighlight(menuCtx);
+          } else if (aJust && (menuCtx.id !== 'gameover' || gpState.gameOverLock <= 0) && focused) {
+            sfx.unlock();
+            focused.click();
+          } else if (startJust && menuCtx.defaultBtn && (menuCtx.id !== 'gameover' || gpState.gameOverLock <= 0)) {
+            sfx.unlock();
+            menuCtx.defaultBtn.click();
+          } else if (bJust && menuCtx.backBtn) {
+            sfx.unlock();
+            menuCtx.backBtn.click();
+          }
+        }
+      }
+    } else if (game.phase === 'playing') {
+      if (gpState.lastMenuId) {
+        clearMenuGamepadHighlight();
+        gpState.lastMenuId = '';
+      }
+      if (startJust) {
+        togglePause();
+      } else {
         if (aJust || rbJust || ltJust) input.dashQueued = true;
         if (xJust || lbJust) input.reloadQueued = true;
         if (yJust && game.activeCrateOffer) {
           equipCrateOffer();
-          triggerRumble(0.25, 0.25, 65);
+          triggerRumble(0.28, 0.28, 70);
         } else if (bJust && game.activeCrateOffer && dom.crateSkipBtn) {
           dom.crateSkipBtn.click();
         }
         if (backJust || r3Just) {
           dom.hudAimToggleBtn.click();
         }
-      }
-    } else if (game.phase === 'paused') {
-      if (startJust || bJust || aJust) {
-        togglePause();
-      }
-    } else if (game.phase === 'gameover') {
-      if (gpState.gameOverLock <= 0 && (startJust || aJust) && dom.playAgainBtn) {
-        dom.playAgainBtn.click();
       }
     }
 
@@ -2272,11 +2360,91 @@
     dom.draftTimerBar.style.width = '100%';
     dom.upgradeCards.innerHTML = '';
 
+    const fmtDiff = (diff, suffix = '', invertGood = false) => {
+      if (Math.abs(diff) < 0.001) return `<span class="stat-eq">(=)</span>`;
+      const isGood = invertGood ? diff < 0 : diff > 0;
+      const cls = isGood ? 'stat-up' : 'stat-dn';
+      const sign = diff > 0 ? '+' : '';
+      const val = Number.isInteger(diff) ? diff : diff.toFixed(2);
+      return `<span class="${cls}">(${sign}${val}${suffix})</span>`;
+    };
+
+    const pill = (label, htmlVal) =>
+      `<div class="upg-stat-pill"><span class="upg-stat-label">${label}</span><span class="upg-stat-val">${htmlVal}</span></div>`;
+
+    const buildUpgradeStatsHTML = (opt) => {
+      const lp = getLocalPlayer();
+      if (!lp) return '';
+      const upg = lp.upgrades || {};
+      const curWs = getWeaponStats(lp.weaponId, lp.rarityIdx, upg);
+
+      if (opt.id === 'weapon_upg') {
+        const nextWs = getWeaponStats(opt.weaponId, opt.rarityIdx, upg);
+        const curDps = Math.round(curWs.dmg * curWs.pellets * curWs.rof);
+        const nextDps = Math.round(nextWs.dmg * nextWs.pellets * nextWs.rof);
+        return [
+          pill('DMG', `${nextWs.dmg} ${fmtDiff(nextWs.dmg - curWs.dmg)}`),
+          pill('DPS', `${nextDps} ${fmtDiff(nextDps - curDps)}`),
+          pill('AIM CONE', `${Math.round(nextWs.aimConeHalfDeg * 2)}° ${fmtDiff(Math.round(nextWs.aimConeHalfDeg * 2 - curWs.aimConeHalfDeg * 2), '°')}`),
+          pill('MAG', `${nextWs.mag} ${fmtDiff(nextWs.mag - curWs.mag)}`),
+          pill('RELOAD', `${nextWs.reload.toFixed(2)}s ${fmtDiff(+(nextWs.reload - curWs.reload).toFixed(2), 's', true)}`),
+          pill('RANGE', `${nextWs.rangeLabel}`),
+        ].join('');
+      }
+
+      const r = upg[opt.id] || 0;
+      switch (opt.id) {
+        case 'multishot':
+          return pill('PROJECTILES', `${curWs.pellets} → <span class="stat-up">${curWs.pellets + 1}</span>`)
+               + pill('RAW BURST', `${curWs.dmg * curWs.pellets} → <span class="stat-up">${curWs.dmg * (curWs.pellets + 1)}</span>`);
+        case 'lightning':
+          return pill('CHAIN HITS', `${r} → <span class="stat-up">${r + 1}</span>`)
+               + pill('ARC DMG', `${r ? Math.round(24 + (r - 1) * 14) : 0} → <span class="stat-up">${Math.round(24 + r * 14)}</span>`);
+        case 'pierce':
+          return pill('PENETRATION', `${curWs.pierce} → <span class="stat-up">${curWs.pierce + 1}</span>`)
+               + pill('MAX TARGETS', `${curWs.pierce + 1} → <span class="stat-up">${curWs.pierce + 2}</span>`);
+        case 'vampiric':
+          return pill('HEAL / KILL', `${r * 2} → <span class="stat-up">${(r + 1) * 2} HP</span>`)
+               + pill('ELITE BURST', `<span class="stat-up">+${(r + 1) * 10} HP</span>`);
+        case 'speed': {
+          const curCd = Math.max(0.85, 2.2 * Math.pow(0.85, r));
+          const nxtCd = Math.max(0.85, 2.2 * Math.pow(0.85, r + 1));
+          return pill('MOVE SPD', `+${r * 12}% → <span class="stat-up">+${(r + 1) * 12}%</span>`)
+               + pill('DASH CD', `${curCd.toFixed(2)}s → <span class="stat-up">${nxtCd.toFixed(2)}s</span>`);
+        }
+        case 'smartchip':
+          return pill('AIM CONE', `${Math.round(curWs.aimConeHalfDeg * 2)}° → <span class="stat-up">${Math.min(130, Math.round((curWs.aimConeHalfDeg + 11) * 2))}°</span>`)
+               + pill('LOCK SPEED', `<span class="stat-up">+4.5 rad/s</span>`);
+        case 'sawblade':
+          return pill('SAWBLADES', `${r} → <span class="stat-up">${r + 1}</span>`)
+               + pill('PASSIVE DPS', `<span class="stat-up">ORBITAL</span>`);
+        case 'shockdash':
+          return pill('EMP RANK', `${r} → <span class="stat-up">Lv.${r + 1}</span>`)
+               + pill('EFFECT', `<span class="stat-up">DMG + KNOCK</span>`);
+        case 'damage': {
+          const nxtWs = getWeaponStats(lp.weaponId, lp.rarityIdx, { ...upg, damage: r + 1 });
+          return pill('DMG / SHOT', `${curWs.dmg} → <span class="stat-up">${nxtWs.dmg}</span>`)
+               + pill('CRIT CHANCE', `${Math.round(curWs.critChance * 100)}% → <span class="stat-up">${Math.round(nxtWs.critChance * 100)}%</span>`);
+        }
+        case 'mag': {
+          const nxtWs = getWeaponStats(lp.weaponId, lp.rarityIdx, { ...upg, mag: r + 1 });
+          return pill('MAG SIZE', `${curWs.mag} → <span class="stat-up">${nxtWs.mag}</span>`)
+               + pill('RELOAD', `${curWs.reload.toFixed(2)}s → <span class="stat-up">${nxtWs.reload.toFixed(2)}s</span>`);
+        }
+        case 'medic':
+          return pill('MAX HP', `${lp.maxHp} → <span class="stat-up">${lp.maxHp + 25}</span>`)
+               + pill('INSTANT HEAL', `<span class="stat-up">+30 HP</span>`);
+        default:
+          return '';
+      }
+    };
+
     options.forEach((opt, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `upg-card tier-${opt.tier || 'common'}`;
       const tierLabel = (opt.tier || 'common').toUpperCase();
+      const statsHTML = buildUpgradeStatsHTML(opt);
       btn.innerHTML = `
         <div class="upg-card-top">
           <div class="upg-icon">${opt.icon || '★'}</div>
@@ -2284,7 +2452,8 @@
         </div>
         <h4>${escapeHtml(opt.name)}${opt.rank ? ` <small style="opacity:.7">Lv.${opt.rank}</small>` : ''}</h4>
         <p>${escapeHtml(opt.desc)}</p>
-        <div class="upg-keyhint"><span>TAP TO EQUIP</span><span class="kbd-only">[${i + 1}]</span></div>
+        ${statsHTML ? `<div class="upg-stats-grid">${statsHTML}</div>` : ''}
+        <div class="upg-keyhint"><span class="tap-only">TAP TO EQUIP</span><span class="gp-only-inline">[A] SELECT · ◄► MOVE</span><span class="kbd-only">[${i + 1}]</span></div>
       `;
       btn.addEventListener('click', () => selectDraftCard(i));
       dom.upgradeCards.appendChild(btn);
