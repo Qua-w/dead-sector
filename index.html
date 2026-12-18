@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d1016" />
+  <title>DEAD SECTOR — Co-op Zombie Survival</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
+          onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Full-viewport game canvas -->
+    <canvas id="gameCanvas" aria-label="Dead Sector game arena"></canvas>
+
+    <!-- Red edge damage vignette -->
+    <div id="damageVignette" aria-hidden="true"></div>
+
+    <!-- Slow-mo draft / downed subtle screen tint -->
+    <div id="statusOverlay" aria-hidden="true"></div>
+
+    <!-- Portrait Orientation Overlay (phones in portrait) -->
+    <div id="rotateOverlay" role="dialog" aria-label="Rotate device to landscape">
+      <div class="rotate-card">
+        <div class="rotate-icon" aria-hidden="true">
+          <div class="phone-outline">
+            <div class="phone-screen"></div>
+          </div>
+          <svg class="rotate-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" stroke-linecap="round"/>
+            <polyline points="21 3 21 9 15 9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2>Rotate to Landscape</h2>
+        <p>Dead Sector is built for dual-stick horizontal play. Turn your phone sideways for full visibility and thumb room.</p>
+        <button id="dismissRotateBtn" class="btn btn-ghost btn-sm" type="button">Play Anyway</button>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" aria-live="polite"></div>
+
+    <!-- ======================== MAIN MENU / LOBBY ======================== -->
+    <div id="lobbyOverlay" class="screen-overlay active">
+      <div class="lobby-backdrop"></div>
+      <div class="lobby-shell">
+        <header class="lobby-header">
+          <div class="brand">
+            <span class="brand-badge">P2P · 1–4 SQUAD</span>
+            <h1>DEAD <span>SECTOR</span></h1>
+            <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
+          </div>
+          <div class="header-actions">
+            <button id="lobbyMuteBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Landing Panel: Name + Solo / Create / Join -->
+        <main id="menuView" class="lobby-grid">
+          <section class="card panel-setup">
+            <label class="field-label" for="callsignInput">Callsign</label>
+            <div class="input-row">
+              <input id="callsignInput" type="text" maxlength="14" placeholder="SURVIVOR" autocomplete="off" spellcheck="false" />
+              <div id="colorPicker" class="color-picker" aria-label="Choose accent color"></div>
+            </div>
+
+            <div class="action-stack">
+              <button id="playSoloBtn" class="btn btn-primary btn-lg" type="button">
+                <span class="btn-dot"></span>
+                PLAY SOLO
+              </button>
+              <div class="split-row">
+                <button id="createRoomBtn" class="btn btn-emerald" type="button">CREATE ROOM</button>
+              </div>
+            </div>
+
+            <div class="join-divider"><span>OR JOIN WITH CODE / LINK</span></div>
+            <div class="join-row">
+              <input id="joinCodeInput" type="text" maxlength="5" placeholder="ZMB4X" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              <button id="joinRoomBtn" class="btn btn-amber" type="button">JOIN SQUAD</button>
+            </div>
+            <p id="lobbyError" class="form-error" role="alert"></p>
+          </section>
+
+          <section class="card panel-brief">
+            <h3>Combat Intel</h3>
+            <ul class="intel-list">
+              <li><strong>Twin-Stick Touch:</strong> Left thumb 8-way move · Right thumb aim &amp; auto-fire</li>
+              <li><strong>Desktop:</strong> <kbd>WASD</kbd> move · Mouse aim/shoot · <kbd>Space</kbd> dash · <kbd>R</kbd> reload</li>
+              <li><strong>Smart-Aim Cone:</strong> Higher weapon rarities expand your magnetic target-lock cone</li>
+              <li><strong>Squad Co-op:</strong> Up to 4 players via direct WebRTC link — stand on downed allies to revive</li>
+            </ul>
+            <div class="best-record">
+              <span>PERSONAL BEST</span>
+              <strong id="menuBestWave">WAVE 0 · 0 KILLS</strong>
+            </div>
+          </section>
+        </main>
+
+        <!-- Waiting Room / Staging Panel -->
+        <main id="stagingView" class="lobby-grid hidden">
+          <section class="card panel-room">
+            <div class="room-top">
+              <div>
+                <span class="field-label">ROOM CODE</span>
+                <div class="room-code-display">
+                  <strong id="roomCodeText">-----</strong>
+                  <button id="copyCodeBtn" class="btn btn-ghost btn-xs" type="button">COPY</button>
+                </div>
+              </div>
+              <span id="netStatusBadge" class="status-pill status-connecting">CONNECTING...</span>
+            </div>
+
+            <div class="invite-box">
+              <button id="copyLinkBtn" class="btn btn-emerald btn-block" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                </svg>
+                COPY INVITE LINK
+              </button>
+              <span id="inviteUrlPreview" class="invite-url"></span>
+            </div>
+
+            <div class="staging-actions">
+              <button id="leaveRoomBtn" class="btn btn-ghost" type="button">LEAVE</button>
+              <button id="startMatchBtn" class="btn btn-primary btn-lg" type="button">DEPLOY SQUAD</button>
+            </div>
+            <p id="stagingHint" class="staging-hint">Waiting for host to start...</p>
+          </section>
+
+          <section class="card panel-squad">
+            <div class="squad-header">
+              <h3>Squad Manifest</h3>
+              <span id="squadCountBadge" class="squad-count">1 / 4</span>
+            </div>
+            <div id="squadSlots" class="squad-slots"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ======================== IN-GAME HUD ======================== -->
+    <div id="hud" class="hud hidden">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <!-- Left: Player HP, XP, Level -->
+        <div class="hud-vitals">
+          <div class="hud-hp-row">
+            <span id="hudPlayerColorDot" class="player-dot"></span>
+            <div class="bar-wrap hp-wrap">
+              <div id="hudHpBar" class="bar-fill hp-fill" style="width: 100%"></div>
+              <span id="hudHpText" class="bar-text">100 / 100</span>
+            </div>
+          </div>
+          <div class="hud-xp-row">
+            <span id="hudLevelBadge" class="lvl-pill">LVL 1</span>
+            <div class="bar-wrap xp-wrap">
+              <div id="hudXpBar" class="bar-fill xp-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <!-- Mini squad status pills for multiplayer -->
+          <div id="hudSquadStrip" class="hud-squad-strip"></div>
+        </div>
+
+        <!-- Center: Wave & Remaining -->
+        <div class="hud-wave">
+          <div id="hudWaveText" class="wave-title">WAVE 1</div>
+          <div class="wave-sub">
+            <span id="hudAliveText">0 HOSTILES</span>
+            <span class="sep">·</span>
+            <span id="hudKillsText">0 KILLS</span>
+          </div>
+        </div>
+
+        <!-- Right: Room pill, Smart-Aim toggle, Mute, Pause -->
+        <div class="hud-right">
+          <button id="hudRoomBtn" class="hud-chip hidden" type="button" title="Copy Invite Link">
+            <span class="chip-dot"></span>
+            <span id="hudRoomCode">-----</span>
+          </button>
+          <button id="hudAimToggleBtn" class="hud-icon-btn active" type="button" title="Toggle Smart-Aim Assist" aria-label="Toggle Smart-Aim Assist">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="7"/>
+              <line x1="12" y1="2" x2="12" y2="6"/>
+              <line x1="12" y1="18" x2="12" y2="22"/>
+              <line x1="2" y1="12" x2="6" y2="12"/>
+              <line x1="18" y1="12" x2="22" y2="12"/>
+              <circle cx="12" cy="12" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button id="hudMuteBtn" class="hud-icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+            <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+          <button id="hudPauseBtn" class="hud-icon-btn" type="button" title="Pause / Menu" aria-label="Pause or Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="6" y="4" width="4" height="16" rx="1"/>
+              <rect x="14" y="4" width="4" height="16" rx="1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Wave Announcement Banner -->
+      <div id="waveBanner" class="wave-banner hidden">
+        <div id="waveBannerTitle" class="wave-banner-title">WAVE 1</div>
+        <div id="waveBannerSub" class="wave-banner-sub">INCOMING HORDE</div>
+      </div>
+
+      <!-- Weapon Crate Pickup Prompt (floating bottom center) -->
+      <div id="cratePrompt" class="crate-prompt hidden">
+        <div class="crate-info">
+          <span id="crateRarityBadge" class="rarity-tag">RARE</span>
+          <strong id="crateWeaponName">Viper SMG</strong>
+          <span id="crateStatsText" class="crate-stats">DMG +4 · AIM 36°</span>
+        </div>
+        <div class="crate-actions">
+          <button id="crateEquipBtn" class="btn btn-amber btn-xs" type="button">EQUIP</button>
+          <button id="crateSkipBtn" class="btn btn-ghost btn-xs" type="button">KEEP</button>
+        </div>
+      </div>
+
+      <!-- Bottom Center: Active Weapon & Ammo Pill -->
+      <div class="hud-bottom-center">
+        <div id="hudWeaponCard" class="weapon-pill rarity-common">
+          <span id="hudWeaponRarity" class="rarity-tag">COMMON</span>
+          <div class="weapon-meta">
+            <strong id="hudWeaponName">Tactical Pistol</strong>
+            <span id="hudSmartAimText" class="aim-stat">LOCK 16°</span>
+          </div>
+          <div class="ammo-meta">
+            <strong id="hudAmmoText">14</strong>
+            <span id="hudMagText">/14</span>
+          </div>
+        </div>
+        <div id="hudUpgradesRow" class="upgrades-row"></div>
+      </div>
+
+      <!-- Bottom Right: Touch Action Buttons (Thumb-Arc) -->
+      <div id="touchActions" class="touch-actions">
+        <button id="reloadBtn" class="action-btn btn-reload" type="button" aria-label="Reload">
+          <svg class="ring-svg" viewBox="0 0 64 64">
+            <circle class="ring-bg" cx="32" cy="32" r="28"/>
+            <circle id="reloadRing" class="ring-prog" cx="32" cy="32" r="28"/>
+          </svg>
+          <span class="action-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" stroke-linecap="round"/>
+              <polyline points="21 3 21 9 15 9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="action-label">RLD</span>
+        </button>
+
+        <button id="dashBtn" class="action-btn btn-dash" type="button" aria-label="Dash">
+          <svg class="ring-svg" viewBox="0 0 76 76">
+            <circle class="ring-bg" cx="38" cy="38" r="34"/>
+            <circle id="dashRing" class="ring-prog" cx="38" cy="38" r="34"/>
+          </svg>
+          <span class="action-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M5 12h14" stroke-linecap="round"/>
+              <path d="M3 8h4M3 16h4" stroke-linecap="round" opacity="0.6"/>
+            </svg>
+          </span>
+          <span class="action-label">DASH</span>
+        </button>
+      </div>
+
+      <!-- Downed Banner -->
+      <div id="downedBanner" class="downed-banner hidden">
+        <strong>YOU ARE DOWN</strong>
+        <span id="downedTimerText">Crawl to a teammate — 15.0s left</span>
+      </div>
+    </div>
+
+    <!-- ======================== LEVEL-UP DRAFT MODAL ======================== -->
+    <div id="levelUpOverlay" class="screen-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="levelup-shell">
+        <div class="levelup-head">
+          <span class="lvl-tag" id="draftSubtitle">SQUAD LEVEL 2</span>
+          <h2>Choose an Upgrade</h2>
+          <div class="draft-timer-wrap" id="draftTimerWrap">
+            <div id="draftTimerBar" class="draft-timer-fill"></div>
+          </div>
+        </div>
+        <div id="upgradeCards" class="upgrade-cards"></div>
+      </div>
+    </div>
+
+    <!-- ======================== PAUSE / MENU MODAL ======================== -->
+    <div id="pauseOverlay" class="screen-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="card compact-modal">
+        <h2 id="pauseTitle">PAUSED</h2>
+        <p id="pauseSub" class="muted">Simulation paused. Ready when you are.</p>
+        <div class="modal-stats">
+          <div><span>WAVE</span><strong id="pauseWave">1</strong></div>
+          <div><span>KILLS</span><strong id="pauseKills">0</strong></div>
+          <div><span>LEVEL</span><strong id="pauseLevel">1</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="resumeBtn" class="btn btn-primary" type="button">RESUME</button>
+          <button id="quitToLobbyBtn" class="btn btn-ghost" type="button">RETURN TO LOBBY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================== GAME OVER MODAL ======================== -->
+    <div id="gameOverOverlay" class="screen-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="card compact-modal gameover-modal">
+        <span class="gameover-kicker">SQUAD OVERRUN</span>
+        <h2>GAME OVER</h2>
+        <div class="modal-stats stats-4">
+          <div><span>WAVE</span><strong id="goWave">1</strong></div>
+          <div><span>KILLS</span><strong id="goKills">0</strong></div>
+          <div><span>LEVEL</span><strong id="goLevel">1</strong></div>
+          <div><span>DAMAGE</span><strong id="goDamage">0</strong></div>
+        </div>
+        <div class="go-weapon-row">
+          <span>FINAL LOADOUT</span>
+          <strong id="goWeapon">Common Tactical Pistol</strong>
+        </div>
+        <p id="goBestNotice" class="best-notice hidden">NEW PERSONAL BEST!</p>
+        <div class="modal-actions">
+          <button id="playAgainBtn" class="btn btn-primary btn-lg" type="button">DEPLOY AGAIN</button>
+          <button id="goLobbyBtn" class="btn btn-ghost" type="button">LOBBY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Disconnect notice -->
+    <div id="disconnectOverlay" class="screen-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="card compact-modal">
+        <h2>CONNECTION LOST</h2>
+        <p id="disconnectReason" class="muted">The host disconnected from the room.</p>
+        <div class="modal-actions">
+          <button id="disconnectSoloBtn" class="btn btn-primary" type="button">PLAY SOLO</button>
+          <button id="disconnectLobbyBtn" class="btn btn-ghost" type="button">LOBBY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
