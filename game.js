@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.0.1';
+  const GAME_VERSION = 'v8.0.3';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -1057,10 +1057,24 @@
     }
     if (!pads) return;
 
-    // Prefer previously active pad; otherwise pick the first connected pad
-    let gp = (gpState.index >= 0 && pads[gpState.index] && pads[gpState.index].connected)
-      ? pads[gpState.index]
-      : null;
+    // Hot-plug safe pad selection: always switch to whichever connected pad has live input
+    const padHasInput = (p) => {
+      if (!p || !p.connected) return false;
+      if (p.buttons && p.buttons.some((b) => b && (b.pressed || b.value > 0.25))) return true;
+      const a = p.axes || [];
+      return Math.hypot(a[0] || 0, a[1] || 0) > 0.22 || Math.hypot(a[2] || 0, a[3] || 0) > 0.22;
+    };
+
+    let gp = null;
+    for (let i = 0; i < pads.length; i++) {
+      if (padHasInput(pads[i])) {
+        gp = pads[i];
+        break;
+      }
+    }
+    if (!gp && gpState.index >= 0 && pads[gpState.index] && pads[gpState.index].connected) {
+      gp = pads[gpState.index];
+    }
     if (!gp) {
       for (let i = 0; i < pads.length; i++) {
         if (pads[i] && pads[i].connected) {
@@ -1255,6 +1269,12 @@
       input.gamepad.warnedNonStandard = false;
       showToast(`Controller ready: ${shortName}`, 'ok');
     }
+  });
+
+  // Re-poll immediately when returning from iOS/Android Bluetooth Settings or tab switch
+  window.addEventListener('focus', () => pollGamepad(0));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollGamepad(0);
   });
 
   window.addEventListener('gamepaddisconnected', (e) => {
