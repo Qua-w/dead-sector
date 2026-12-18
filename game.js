@@ -29,9 +29,9 @@
 
   const RARITIES = [
     { key: 'common', label: 'COMMON', color: '#cbd5e1', dmgMult: 1.0, rofMult: 1.0, magMult: 1.0, rldMult: 1.0, rangeMult: 1.00, aimBonusDeg: 0, trackSpeed: 7.0, weight: 50 },
-    { key: 'rare', label: 'RARE', color: '#38bdf8', dmgMult: 1.28, rofMult: 1.12, magMult: 1.16, rldMult: 0.92, rangeMult: 1.05, aimBonusDeg: 10, trackSpeed: 11.5, weight: 30 },
-    { key: 'epic', label: 'EPIC', color: '#c084fc', dmgMult: 1.62, rofMult: 1.25, magMult: 1.32, rldMult: 0.84, rangeMult: 1.10, aimBonusDeg: 21, trackSpeed: 16.5, weight: 15 },
-    { key: 'legendary', label: 'LEGENDARY', color: '#fbbf24', dmgMult: 2.08, rofMult: 1.40, magMult: 1.50, rldMult: 0.76, rangeMult: 1.16, aimBonusDeg: 33, trackSpeed: 24.0, weight: 5 },
+    { key: 'rare', label: 'RARE', color: '#38bdf8', dmgMult: 1.28, rofMult: 1.12, magMult: 1.16, rldMult: 0.92, rangeMult: 1.04, aimBonusDeg: 10, trackSpeed: 11.5, weight: 30 },
+    { key: 'epic', label: 'EPIC', color: '#c084fc', dmgMult: 1.62, rofMult: 1.25, magMult: 1.32, rldMult: 0.84, rangeMult: 1.08, aimBonusDeg: 21, trackSpeed: 16.5, weight: 15 },
+    { key: 'legendary', label: 'LEGENDARY', color: '#fbbf24', dmgMult: 2.08, rofMult: 1.40, magMult: 1.50, rldMult: 0.76, rangeMult: 1.12, aimBonusDeg: 33, trackSpeed: 24.0, weight: 5 },
   ];
   const RARITY_BY_KEY = Object.fromEntries(RARITIES.map((r, i) => [r.key, { ...r, idx: i }]));
 
@@ -44,8 +44,9 @@
       pellets: 1,
       spreadDeg: 2.2,
       bulletSpeed: 980,
-      range: 640,
-      autoFireFrac: 0.88,
+      range: 440,
+      rangeLabel: 'MID',
+      bulletRangeMult: 1.15,
       mag: 14,
       reload: 1.05,
       knockback: 145,
@@ -68,8 +69,9 @@
       pellets: 1,
       spreadDeg: 6.2,
       bulletSpeed: 940,
-      range: 540,
-      autoFireFrac: 0.84,
+      range: 360,
+      rangeLabel: 'MID-SHORT',
+      bulletRangeMult: 1.15,
       mag: 34,
       reload: 1.30,
       knockback: 72,
@@ -92,8 +94,9 @@
       pellets: 6,
       spreadDeg: 18.0,
       bulletSpeed: 840,
-      range: 360,
-      autoFireFrac: 0.80,
+      range: 270,
+      rangeLabel: 'SHORT',
+      bulletRangeMult: 1.14,
       mag: 7,
       reload: 1.50,
       knockback: 260,
@@ -116,8 +119,9 @@
       pellets: 1,
       spreadDeg: 1.6,
       bulletSpeed: 1120,
-      range: 700,
-      autoFireFrac: 0.90,
+      range: 600,
+      rangeLabel: 'LONG',
+      bulletRangeMult: 1.15,
       mag: 24,
       reload: 1.35,
       knockback: 120,
@@ -140,8 +144,9 @@
       pellets: 1,
       spreadDeg: 1.2,
       bulletSpeed: 880,
-      range: 680,
-      autoFireFrac: 0.90,
+      range: 510,
+      rangeLabel: 'MID-LONG',
+      bulletRangeMult: 1.15,
       mag: 18,
       reload: 1.55,
       knockback: 175,
@@ -338,7 +343,8 @@
     const pierceRank = upg.pierce || 0;
     const multiRank = upg.multishot || 0;
     const effRange = Math.round(base.range * (rar.rangeMult || 1));
-    const autoFireRange = Math.round(effRange * (base.autoFireFrac || 0.88));
+    const autoFireRange = effRange;
+    const bulletRange = Math.round(effRange * (base.bulletRangeMult || 1.15));
     return {
       ...base,
       rarityIdx: clamp(rarityIdx || 0, 0, RARITIES.length - 1),
@@ -347,6 +353,8 @@
       rof: base.rof * rar.rofMult,
       range: effRange,
       autoFireRange,
+      bulletRange,
+      rangeLabel: base.rangeLabel || 'MID',
       mag: Math.max(1, Math.round(base.mag * rar.magMult * (1 + magRank * 0.30))),
       reload: Math.max(0.45, base.reload * rar.rldMult * Math.pow(0.82, magRank)),
       aimConeHalfDeg: Math.min(65, base.baseAimDeg + rar.aimBonusDeg + chipRank * 11),
@@ -856,13 +864,18 @@
     stick.dy = Math.sin(snappedAng) * stick.mag;
   }
 
+  const STICK_DEADZONE = 0.14;
+  const TWOZONE_ARM_MAG = 0.62;
+  const TWOZONE_DISARM_MAG = 0.56;
+
   function updateRightStick(dx, dy, stick) {
     const rawMag = Math.hypot(dx, dy);
     const norm = Math.min(1, rawMag / stick.maxR);
     stick.mag = norm;
-    if (norm < 0.14) {
+    if (norm < STICK_DEADZONE) {
       stick.dx = 0;
       stick.dy = 0;
+      stick.armed = false;
       return;
     }
     const ang = Math.atan2(dy, dx);
@@ -870,6 +883,15 @@
     stick.dx = Math.cos(ang) * norm;
     stick.dy = Math.sin(ang) * norm;
     input.lastRawAim = ang;
+    if (saveData.stickMode === 'twozone') {
+      if (stick.armed) {
+        if (norm < TWOZONE_DISARM_MAG) stick.armed = false;
+      } else if (norm >= TWOZONE_ARM_MAG) {
+        stick.armed = true;
+      }
+    } else {
+      stick.armed = true;
+    }
   }
 
   function handleCanvasPointerDown(e) {

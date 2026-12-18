@@ -196,6 +196,7 @@
             <span class="chip-dot"></span>
             <span id="hudRoomCode">-----</span>
           </button>
+          <button id="hudStickModeBtn" class="hud-icon-btn stick-mode-btn" type="button" title="Toggle Right-Stick Mode (AUTO / 2-ZONE)" aria-label="Toggle Right-Stick Mode">AUTO</button>
           <button id="hudAimToggleBtn" class="hud-icon-btn active" type="button" title="Toggle Smart-Aim Assist" aria-label="Toggle Smart-Aim Assist">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="7"/>
@@ -325,6 +326,10 @@
           <div><span>WAVE</span><strong id="pauseWave">1</strong></div>
           <div><span>KILLS</span><strong id="pauseKills">0</strong></div>
           <div><span>LEVEL</span><strong id="pauseLevel">1</strong></div>
+        </div>
+        <div class="pause-setting-row">
+          <span class="pause-setting-label">RIGHT STICK</span>
+          <button id="pauseStickModeBtn" class="btn btn-ghost btn-xs" type="button">AUTO</button>
         </div>
         <div class="modal-actions">
           <button id="resumeBtn" class="btn btn-primary" type="button">RESUME</button>
