@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.0';
+  const GAME_VERSION = 'v8.0.1';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -994,6 +994,55 @@
     return btns[gpState.menuIndex];
   }
 
+  function findSpatialMenuTarget(btns, currentBtn, dirX, dirY) {
+    if (!currentBtn || btns.length <= 1) return -1;
+    const cur = currentBtn.getBoundingClientRect();
+    const cx = cur.left + cur.width * 0.5;
+    const cy = cur.top + cur.height * 0.5;
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b === currentBtn) continue;
+      const r = b.getBoundingClientRect();
+      const bx = r.left + r.width * 0.5;
+      const by = r.top + r.height * 0.5;
+      const dx = bx - cx;
+      const dy = by - cy;
+
+      let primary = 0;
+      let cross = 0;
+      if (dirX > 0) {
+        if (dx <= 6) continue;
+        primary = dx;
+        cross = Math.abs(dy);
+      } else if (dirX < 0) {
+        if (dx >= -6) continue;
+        primary = -dx;
+        cross = Math.abs(dy);
+      } else if (dirY > 0) {
+        if (dy <= 6) continue;
+        primary = dy;
+        cross = Math.abs(dx);
+      } else if (dirY < 0) {
+        if (dy >= -6) continue;
+        primary = -dy;
+        cross = Math.abs(dx);
+      } else {
+        continue;
+      }
+
+      // Strongly prefer buttons directly aligned along the pressed axis
+      const score = primary + cross * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
   function pollGamepad(rawDt) {
     const gpState = input.gamepad;
     if (gpState.rumbleCd > 0) gpState.rumbleCd = Math.max(0, gpState.rumbleCd - rawDt);
@@ -1128,12 +1177,24 @@
         const btns = getFocusableMenuButtons(menuCtx.root);
         let focused = updateMenuGamepadHighlight(menuCtx);
         if (btns.length > 0) {
-          if (rightJust || downJust || rbJust) {
+          let moved = false;
+          if (leftJust || rightJust || upJust || downJust) {
+            const dx = rightJust ? 1 : leftJust ? -1 : 0;
+            const dy = downJust ? 1 : upJust ? -1 : 0;
+            const nextIdx = findSpatialMenuTarget(btns, focused, dx, dy);
+            if (nextIdx >= 0) {
+              gpState.menuIndex = nextIdx;
+              moved = true;
+            }
+          } else if (rbJust) {
             gpState.menuIndex = (gpState.menuIndex + 1) % btns.length;
-            sfx.play('click');
-            focused = updateMenuGamepadHighlight(menuCtx);
-          } else if (leftJust || upJust || lbJust) {
+            moved = true;
+          } else if (lbJust) {
             gpState.menuIndex = (gpState.menuIndex - 1 + btns.length) % btns.length;
+            moved = true;
+          }
+
+          if (moved) {
             sfx.play('click');
             focused = updateMenuGamepadHighlight(menuCtx);
           } else if (aJust && (menuCtx.id !== 'gameover' || gpState.gameOverLock <= 0) && focused) {
