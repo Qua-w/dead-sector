@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.0.4';
+  const GAME_VERSION = 'v8.1.0';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -680,6 +680,11 @@
     hudSmartAimText: el('hudSmartAimText'),
     hudAmmoText: el('hudAmmoText'),
     hudMagText: el('hudMagText'),
+    hudAltWeaponBtn: el('hudAltWeaponBtn'),
+    hudAltSwapLabel: el('hudAltSwapLabel'),
+    hudAltWeaponName: el('hudAltWeaponName'),
+    hudDropWeaponBtn: el('hudDropWeaponBtn'),
+    hudDropLabel: el('hudDropLabel'),
     hudUpgradesRow: el('hudUpgradesRow'),
 
     reloadBtn: el('reloadBtn'),
@@ -1241,11 +1246,19 @@
       } else {
         if (aJust || rbJust || ltJust) input.dashQueued = true;
         if (xJust || lbJust) input.reloadQueued = true;
-        if (yJust && game.activeCrateOffer) {
-          equipCrateOffer();
-          triggerRumble(0.28, 0.28, 70);
+        const l3Just = gpJustPressed(gp, 10);
+        if (yJust) {
+          if (game.activeCrateOffer) {
+            equipCrateOffer();
+            triggerRumble(0.28, 0.28, 70);
+          } else {
+            requestSwapWeapon();
+          }
         } else if (bJust && game.activeCrateOffer && dom.crateSkipBtn) {
           dom.crateSkipBtn.click();
+        }
+        if (l3Just) {
+          requestDropWeapon();
         }
         if (backJust || r3Just) {
           dom.hudAimToggleBtn.click();
@@ -1482,6 +1495,7 @@
   window.addEventListener('pointerup', handleWindowPointerUp, { passive: true });
   window.addEventListener('pointercancel', handleWindowPointerUp, { passive: true });
   window.addEventListener('contextmenu', (e) => { if (game.phase === 'playing') e.preventDefault(); });
+  window.addEventListener('wheel', () => { if (game.phase === 'playing' && !game.draftActive) requestSwapWeapon(); }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
@@ -1498,12 +1512,18 @@
         input.dashQueued = true;
       } else if (k === 'r') {
         input.reloadQueued = true;
+      } else if (k === 'q') {
+        requestSwapWeapon();
+      } else if (k === 'g') {
+        requestDropWeapon();
       } else if (k === 'e' && game.activeCrateOffer) {
         equipCrateOffer();
       } else if (k === 'p' || k === 'escape') {
         togglePause();
       } else if (game.draftActive && (k === '1' || k === '2' || k === '3')) {
         selectDraftCard(parseInt(k, 10) - 1);
+      } else if (!game.draftActive && (k === '1' || k === '2')) {
+        requestSwapWeapon(parseInt(k, 10) - 1);
       }
     } else if (game.phase === 'paused' && (k === 'p' || k === 'escape')) {
       togglePause();
@@ -1696,6 +1716,8 @@
       reviveProg: 0,
       invuln: 0,
       flash: 0,
+      weaponSlots: [{ weaponId: 'pistol', rarityIdx: 0, ammo: 14 }, null],
+      activeSlot: 0,
       weaponId: 'pistol',
       rarityIdx: 0,
       ammo: 14,
@@ -2012,6 +2034,10 @@
       applyDraftPick(conn.peer, msg.idx | 0);
     } else if (msg.t === 'crate_act') {
       if (msg.equip) hostEquipCrateForPlayer(conn.peer, msg.crateId);
+    } else if (msg.t === 'swap_wep') {
+      hostSwapWeaponForPlayer(conn.peer, msg.slot);
+    } else if (msg.t === 'drop_wep') {
+      hostDropWeaponForPlayer(conn.peer);
     }
   }
 
@@ -2584,12 +2610,13 @@
     game.draftPickedMap[playerId] = true;
 
     if (opt.id === 'weapon_upg') {
-      p.weaponId = opt.weaponId;
-      p.rarityIdx = opt.rarityIdx;
-      const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
-      p.mag = ws.mag;
-      p.ammo = ws.mag;
-      p.reloading = false;
+      if (!p.weaponSlots) p.weaponSlots = [{ weaponId: p.weaponId, rarityIdx: p.rarityIdx, ammo: p.ammo }, null];
+      syncActiveSlotAmmo(p);
+      const ws = getWeaponStats(opt.weaponId, opt.rarityIdx, p.upgrades);
+      const emptyIdx = (opt.sub === 'swap') ? (p.weaponSlots[0] === null ? 0 : (p.weaponSlots[1] === null ? 1 : -1)) : -1;
+      const targetSlot = emptyIdx >= 0 ? emptyIdx : p.activeSlot;
+      p.weaponSlots[targetSlot] = { weaponId: opt.weaponId, rarityIdx: opt.rarityIdx, ammo: ws.mag };
+      applyWeaponSlot(p, targetSlot);
     } else {
       p.upgrades[opt.id] = (p.upgrades[opt.id] || 0) + 1;
       if (opt.id === 'medic') {
@@ -2599,6 +2626,7 @@
         const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
         p.mag = ws.mag;
         p.ammo = Math.min(ws.mag, p.ammo + Math.ceil(ws.mag * 0.25));
+        syncActiveSlotAmmo(p);
       } else if (opt.id === 'speed') {
         p.dashMaxCd = Math.max(0.85, 2.2 * Math.pow(0.85, p.upgrades.speed));
       }
@@ -2658,21 +2686,145 @@
     hideCrateOffer();
   }
 
+  function syncActiveSlotAmmo(p) {
+    if (!p || !p.weaponSlots) return;
+    const s = p.weaponSlots[p.activeSlot];
+    if (s) s.ammo = p.ammo;
+  }
+
+  function applyWeaponSlot(p, slotIdx) {
+    if (!p || !p.weaponSlots) return false;
+    const target = p.weaponSlots[slotIdx];
+    if (!target) return false;
+    p.activeSlot = slotIdx;
+    p.weaponId = target.weaponId;
+    p.rarityIdx = target.rarityIdx;
+    const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
+    p.mag = ws.mag;
+    p.ammo = clamp(typeof target.ammo === 'number' ? target.ammo : ws.mag, 0, ws.mag);
+    p.reloading = false;
+    p.reloadTimer = 0;
+    p.burstLeft = 0;
+    p.fireCd = Math.min(p.fireCd, 0.08);
+    return true;
+  }
+
+  function hostSwapWeaponForPlayer(playerId, targetSlot) {
+    const p = game.playerMap[playerId];
+    if (!p || !p.weaponSlots || p.state !== 'alive') return false;
+    const nextSlot = (targetSlot === 0 || targetSlot === 1) ? targetSlot : (1 - p.activeSlot);
+    if (nextSlot === p.activeSlot || !p.weaponSlots[nextSlot]) return false;
+    syncActiveSlotAmmo(p);
+    applyWeaponSlot(p, nextSlot);
+    if (playerId === game.localId) sfx.play('click');
+    return true;
+  }
+
+  function hostDropWeaponForPlayer(playerId) {
+    const p = game.playerMap[playerId];
+    if (!p || !p.weaponSlots || p.state !== 'alive') return false;
+    const otherSlot = 1 - p.activeSlot;
+    // Never allow dropping your only weapon
+    if (!p.weaponSlots[otherSlot]) {
+      if (playerId === game.localId) showToast('Cannot drop your only weapon', 'warn');
+      return false;
+    }
+    const dropped = p.weaponSlots[p.activeSlot];
+    if (!dropped) return false;
+    const dropX = clamp(p.x + Math.cos(p.aimAngle) * 52, 64, WORLD_W - 64);
+    const dropY = clamp(p.y + Math.sin(p.aimAngle) * 52, 64, WORLD_H - 64);
+    const newCrate = {
+      id: nextEntId++,
+      x: dropX,
+      y: dropY,
+      weaponId: dropped.weaponId,
+      rarityIdx: dropped.rarityIdx,
+      bob: Math.random() * Math.PI * 2,
+    };
+    game.crates.push(newCrate);
+    if (playerId === game.localId) {
+      game.crateDismissedId = newCrate.id;
+      const wsDrop = getWeaponStats(dropped.weaponId, dropped.rarityIdx, p.upgrades);
+      showToast(`Dropped ${wsDrop.rarity.label} ${wsDrop.name}`, 'warn');
+      sfx.play('click');
+    } else {
+      p._lastCrateOffer = newCrate.id;
+    }
+    p.weaponSlots[p.activeSlot] = null;
+    applyWeaponSlot(p, otherSlot);
+    return true;
+  }
+
+  function requestSwapWeapon(targetSlot) {
+    const lp = getLocalPlayer();
+    if (!lp || lp.state !== 'alive') return;
+    if (game.mode === 'client') {
+      if (net.hostConn && net.hostConn.open) {
+        net.hostConn.send({ t: 'swap_wep', slot: targetSlot });
+      }
+      sfx.play('click');
+    } else {
+      hostSwapWeaponForPlayer(game.localId, targetSlot);
+    }
+  }
+
+  function requestDropWeapon() {
+    const lp = getLocalPlayer();
+    if (!lp || lp.state !== 'alive') return;
+    if (!lp.weaponSlots || !lp.weaponSlots[1 - lp.activeSlot]) {
+      showToast('Cannot drop your only weapon', 'warn');
+      return;
+    }
+    if (game.mode === 'client') {
+      if (net.hostConn && net.hostConn.open) {
+        net.hostConn.send({ t: 'drop_wep' });
+      }
+      sfx.play('click');
+    } else {
+      hostDropWeaponForPlayer(game.localId);
+    }
+  }
+
   function hostEquipCrateForPlayer(playerId, crateId) {
     const idx = game.crates.findIndex((c) => c.id === crateId);
     const p = game.playerMap[playerId];
     if (idx === -1 || !p) return;
     const c = game.crates.splice(idx, 1)[0];
-    p.weaponId = c.weaponId;
-    p.rarityIdx = c.rarityIdx;
-    const ws = getWeaponStats(p.weaponId, p.rarityIdx, p.upgrades);
-    p.mag = ws.mag;
-    p.ammo = ws.mag;
-    p.reloading = false;
-    spawnParticles(c.x, c.y, ws.rarity.color, 18, 60, 210, 0.25, 0.55, 3.6);
+    if (!p.weaponSlots) p.weaponSlots = [{ weaponId: p.weaponId, rarityIdx: p.rarityIdx, ammo: p.ammo }, null];
+    syncActiveSlotAmmo(p);
+
+    const newWs = getWeaponStats(c.weaponId, c.rarityIdx, p.upgrades);
+    const emptyIdx = p.weaponSlots[0] === null ? 0 : (p.weaponSlots[1] === null ? 1 : -1);
+
+    if (emptyIdx >= 0) {
+      // Auto-fill empty secondary slot without discarding current weapon
+      p.weaponSlots[emptyIdx] = { weaponId: c.weaponId, rarityIdx: c.rarityIdx, ammo: newWs.mag };
+      applyWeaponSlot(p, emptyIdx);
+      if (playerId === game.localId) showToast(`Stowed in Slot ${emptyIdx + 1}: ${newWs.name}`, 'ok');
+    } else {
+      // Both slots full: drop replaced active weapon beside player so teammates can grab it!
+      const replaced = p.weaponSlots[p.activeSlot];
+      if (replaced) {
+        const dropCrate = {
+          id: nextEntId++,
+          x: clamp(c.x + rand(-18, 18), 64, WORLD_W - 64),
+          y: clamp(c.y + rand(-18, 18), 64, WORLD_H - 64),
+          weaponId: replaced.weaponId,
+          rarityIdx: replaced.rarityIdx,
+          bob: Math.random() * Math.PI * 2,
+        };
+        game.crates.push(dropCrate);
+        if (playerId === game.localId) game.crateDismissedId = dropCrate.id;
+        else p._lastCrateOffer = dropCrate.id;
+      }
+      p.weaponSlots[p.activeSlot] = { weaponId: c.weaponId, rarityIdx: c.rarityIdx, ammo: newWs.mag };
+      applyWeaponSlot(p, p.activeSlot);
+    }
+
+    spawnParticles(c.x, c.y, newWs.rarity.color, 18, 60, 210, 0.25, 0.55, 3.6);
     sfx.play('revive');
     if (game.mode === 'host') {
-      game.pendingEvents.push({ k: 'fx', x: c.x, y: c.y, c: ws.rarity.color, n: 14 });
+      game.pendingEvents.push({ k: 'fx', x: c.x, y: c.y, c: newWs.rarity.color, n: 14 });
     }
   }
 
@@ -3475,6 +3627,7 @@
       +(p.dashCd / p.dashMaxCd).toFixed(2), p.weaponId, p.rarityIdx, p.colorIdx, p.name,
       p.lockedId, p.flash > 0 ? 1 : 0, p.upgrades.sawblade || 0, +p.sawAngle.toFixed(2),
       p.muzzleFlash > 0 ? 1 : 0, p.kills, p.upgrades,
+      p.activeSlot || 0, p.weaponSlots ? p.weaponSlots.map((s) => s ? [s.weaponId, s.rarityIdx, s.ammo] : null) : null,
     ]);
     const zombies = game.zombies.map((z) => [
       z.id, z.typeIdx, Math.round(z.x), Math.round(z.y), Math.round(z.hp), Math.round(z.maxHp),
@@ -3563,6 +3716,10 @@
       p.muzzleFlash = arr[21] ? 0.06 : 0;
       p.kills = arr[22];
       p.upgrades = arr[23] && typeof arr[23] === 'object' ? { ...arr[23] } : {};
+      if (typeof arr[24] === 'number') p.activeSlot = arr[24];
+      if (Array.isArray(arr[25])) {
+        p.weaponSlots = arr[25].map((s) => Array.isArray(s) ? { weaponId: s[0], rarityIdx: s[1], ammo: s[2] } : null);
+      }
     }
     game.players = game.players.filter((p) => {
       if (!seen.has(p.id)) { delete game.playerMap[p.id]; return false; }
@@ -4682,9 +4839,29 @@
     dom.hudAliveText.textContent = aliveHostiles === 0 ? 'CLEARING...' : `${aliveHostiles} HOSTILES`;
     dom.hudKillsText.textContent = `${game.totalKills} KILLS`;
 
-    // Weapon pill
-    dom.hudWeaponCard.className = `weapon-pill rarity-${ws.rarity.key}`;
+    // Dual Weapon pills & drop button
+    dom.hudWeaponCard.className = `weapon-pill rarity-${ws.rarity.key} weapon-pill-btn`;
     dom.hudWeaponRarity.className = `rarity-tag rarity-${ws.rarity.key}`;
+    const otherSlotIdx = 1 - (lp.activeSlot || 0);
+    const otherSlot = lp.weaponSlots ? lp.weaponSlots[otherSlotIdx] : null;
+    if (dom.hudAltWeaponBtn) {
+      if (otherSlot) {
+        const ows = getWeaponStats(otherSlot.weaponId, otherSlot.rarityIdx, lp.upgrades);
+        dom.hudAltWeaponBtn.className = `alt-weapon-pill rarity-${ows.rarity.key}`;
+        dom.hudAltWeaponName.textContent = ows.name;
+        if (dom.hudAltSwapLabel) {
+          dom.hudAltSwapLabel.textContent = input.isGamepad ? '[Y] SWAP' : (input.isTouch ? 'SWAP' : '[Q] SWAP');
+        }
+      } else {
+        dom.hudAltWeaponBtn.classList.add('hidden');
+      }
+    }
+    if (dom.hudDropWeaponBtn) {
+      dom.hudDropWeaponBtn.classList.toggle('hidden', !otherSlot);
+      if (dom.hudDropLabel) {
+        dom.hudDropLabel.textContent = input.isGamepad ? '[L3] DROP' : (input.isTouch ? 'DROP' : '[G] DROP');
+      }
+    }
     dom.hudWeaponRarity.textContent = ws.rarity.label;
     dom.hudWeaponName.textContent = ws.name;
     dom.hudSmartAimText.textContent = game.smartAimEnabled
@@ -4929,6 +5106,24 @@
   dom.quitToLobbyBtn.addEventListener('click', () => { sfx.play('click'); returnToMenuView(); });
 
   dom.crateEquipBtn.addEventListener('click', equipCrateOffer);
+  if (dom.hudWeaponCard) {
+    dom.hudWeaponCard.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (game.phase === 'playing') requestSwapWeapon();
+    });
+  }
+  if (dom.hudAltWeaponBtn) {
+    dom.hudAltWeaponBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (game.phase === 'playing') requestSwapWeapon();
+    });
+  }
+  if (dom.hudDropWeaponBtn) {
+    dom.hudDropWeaponBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (game.phase === 'playing') requestDropWeapon();
+    });
+  }
   if (dom.touchEquipBtn) {
     dom.touchEquipBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
