@@ -104,6 +104,7 @@
             <ul class="intel-list">
               <li><strong>Twin-Stick Touch:</strong> Left thumb 8-way move · Right thumb aim &amp; auto-fire</li>
               <li><strong>Desktop:</strong> <kbd>WASD</kbd> move · Mouse aim/shoot · <kbd>Space</kbd> dash · <kbd>R</kbd> reload</li>
+              <li><strong>Controller:</strong> L-Stick/D-Pad move · R-Stick aim · <kbd>RT</kbd> fire · <kbd>A</kbd>/<kbd>RB</kbd>/<kbd>LT</kbd> dash · <kbd>X</kbd>/<kbd>LB</kbd> reload · <kbd>Y</kbd> crate</li>
               <li><strong>Smart-Aim Cone:</strong> Higher weapon rarities expand your magnetic target-lock cone</li>
               <li><strong>Squad Co-op:</strong> Up to 4 players via direct WebRTC link — stand on downed allies to revive</li>
             </ul>
@@ -261,6 +262,17 @@
         </div>
         <div id="hudUpgradesRow" class="upgrades-row"></div>
       </div>
+
+      <!-- Right-Side Touch Crate Equip Button (shown only in touch mode near a crate) -->
+      <button id="touchEquipBtn" class="action-btn btn-equip-touch hidden" type="button" aria-label="Equip weapon crate">
+        <span class="action-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5"/>
+            <polyline points="5 12 12 5 19 12"/>
+          </svg>
+        </span>
+        <span class="action-label">EQUIP</span>
+      </button>
 
       <!-- Bottom Right: Touch Action Buttons (Thumb-Arc) -->
       <div id="touchActions" class="touch-actions">

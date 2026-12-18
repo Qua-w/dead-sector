@@ -370,9 +370,16 @@
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.stickMode !== 'twozone') parsed.stickMode = 'auto';
+          if (parsed.smartAim === undefined) parsed.smartAim = true;
+          return parsed;
+        }
+      }
     } catch (_) {}
-    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, smartAim: true };
+    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, smartAim: true, stickMode: 'auto' };
   }
   function persistSave() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
@@ -647,6 +654,7 @@
     hudRoomBtn: el('hudRoomBtn'),
     hudRoomCode: el('hudRoomCode'),
     hudAimToggleBtn: el('hudAimToggleBtn'),
+    hudStickModeBtn: el('hudStickModeBtn'),
     hudMuteBtn: el('hudMuteBtn'),
     hudPauseBtn: el('hudPauseBtn'),
 
@@ -660,6 +668,7 @@
     crateStatsText: el('crateStatsText'),
     crateEquipBtn: el('crateEquipBtn'),
     crateSkipBtn: el('crateSkipBtn'),
+    touchEquipBtn: el('touchEquipBtn'),
 
     hudWeaponCard: el('hudWeaponCard'),
     hudWeaponRarity: el('hudWeaponRarity'),
@@ -688,6 +697,7 @@
     pauseWave: el('pauseWave'),
     pauseKills: el('pauseKills'),
     pauseLevel: el('pauseLevel'),
+    pauseStickModeBtn: el('pauseStickModeBtn'),
     resumeBtn: el('resumeBtn'),
     quitToLobbyBtn: el('quitToLobbyBtn'),
 
@@ -823,9 +833,28 @@
     },
     rightStick: {
       active: false, pointerId: -1, baseX: 0, baseY: 0, curX: 0, curY: 0,
-      dx: 0, dy: 0, mag: 0, angle: 0, maxR: 52,
+      dx: 0, dy: 0, mag: 0, angle: 0, armed: false, maxR: 52,
     },
     lastRawAim: 0,
+    isGamepad: false,
+    gamepad: {
+      connected: false,
+      index: -1,
+      id: '',
+      mx: 0,
+      my: 0,
+      aimX: 0,
+      aimY: 0,
+      aimMag: 0,
+      aimAngle: 0,
+      rt: 0,
+      prevButtons: [],
+      prevNavX: 0,
+      draftIndex: 0,
+      rumbleCd: 0,
+      gameOverLock: 0,
+      warnedNonStandard: false,
+    },
   };
 
   function setTouchMode(flag) {
@@ -833,6 +862,262 @@
     document.body.classList.toggle('is-touch', flag);
   }
   setTouchMode(input.isTouch);
+
+  function setGamepadMode(flag) {
+    if (input.isGamepad === flag) return;
+    input.isGamepad = flag;
+    document.body.classList.toggle('is-gamepad', flag);
+    if (flag) {
+      input.leftStick.active = false;
+      input.leftStick.pointerId = -1;
+      input.leftStick.dx = 0;
+      input.leftStick.dy = 0;
+      input.leftStick.mag = 0;
+      input.leftStick.sector = -1;
+      input.rightStick.active = false;
+      input.rightStick.pointerId = -1;
+      input.rightStick.dx = 0;
+      input.rightStick.dy = 0;
+      input.rightStick.mag = 0;
+      input.rightStick.armed = false;
+      input.mouseDown = false;
+    }
+  }
+
+  function triggerRumble(strong = 0.35, weak = 0.15, durationMs = 70) {
+    const gpState = input.gamepad;
+    if (!input.isGamepad || !gpState.connected || gpState.rumbleCd > 0) return;
+    if (typeof navigator.getGamepads !== 'function') return;
+    try {
+      const pads = navigator.getGamepads();
+      const gp = pads && pads[gpState.index];
+      const act = gp && gp.vibrationActuator;
+      if (act && typeof act.playEffect === 'function') {
+        gpState.rumbleCd = Math.max(0.05, durationMs / 1000);
+        act.playEffect('dual-rumble', {
+          startDelay: 0,
+          duration: durationMs,
+          strongMagnitude: clamp(strong, 0, 1),
+          weakMagnitude: clamp(weak, 0, 1),
+        }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function gpBtnPressed(gp, idx) {
+    const b = gp.buttons && gp.buttons[idx];
+    return !!(b && (b.pressed || b.value > 0.5));
+  }
+
+  function gpBtnValue(gp, idx) {
+    const b = gp.buttons && gp.buttons[idx];
+    return b ? (typeof b.value === 'number' ? b.value : (b.pressed ? 1 : 0)) : 0;
+  }
+
+  function gpJustPressed(gp, idx) {
+    const cur = gpBtnPressed(gp, idx);
+    const prev = !!input.gamepad.prevButtons[idx];
+    return cur && !prev;
+  }
+
+  function applyRadialDeadzone(x, y, dz = 0.18) {
+    const mag = Math.hypot(x, y);
+    if (mag < dz) return { x: 0, y: 0, mag: 0 };
+    const norm = Math.min(1, (mag - dz) / (1 - dz));
+    return { x: (x / mag) * norm, y: (y / mag) * norm, mag: norm };
+  }
+
+  function updateDraftGamepadHighlight() {
+    const cards = dom.upgradeCards.querySelectorAll('.upg-card');
+    if (!cards.length) return;
+    input.gamepad.draftIndex = clamp(input.gamepad.draftIndex, 0, cards.length - 1);
+    cards.forEach((c, i) => c.classList.toggle('gp-focused', i === input.gamepad.draftIndex));
+  }
+
+  function pollGamepad(rawDt) {
+    const gpState = input.gamepad;
+    if (gpState.rumbleCd > 0) gpState.rumbleCd = Math.max(0, gpState.rumbleCd - rawDt);
+    if (gpState.gameOverLock > 0) gpState.gameOverLock = Math.max(0, gpState.gameOverLock - rawDt);
+    if (typeof navigator.getGamepads !== 'function') return;
+
+    let pads;
+    try {
+      pads = navigator.getGamepads();
+    } catch (_) {
+      return;
+    }
+    if (!pads) return;
+
+    // Prefer previously active pad; otherwise pick the first connected pad
+    let gp = (gpState.index >= 0 && pads[gpState.index] && pads[gpState.index].connected)
+      ? pads[gpState.index]
+      : null;
+    if (!gp) {
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) {
+          gp = pads[i];
+          break;
+        }
+      }
+    }
+
+    if (!gp) {
+      if (gpState.connected) {
+        gpState.connected = false;
+        gpState.index = -1;
+        gpState.mx = 0;
+        gpState.my = 0;
+        gpState.aimMag = 0;
+        gpState.rt = 0;
+        gpState.prevButtons = [];
+        setGamepadMode(false);
+      }
+      return;
+    }
+
+    if (!gpState.connected || gpState.index !== gp.index) {
+      gpState.connected = true;
+      gpState.index = gp.index;
+      gpState.id = gp.id || 'Gamepad';
+      gpState.prevButtons = new Array(gp.buttons ? gp.buttons.length : 0).fill(false);
+      gpState.warnedNonStandard = false;
+      if (gp.mapping && gp.mapping !== 'standard') {
+        gpState.warnedNonStandard = true;
+        showToast('Non-standard controller layout — buttons may vary', 'warn');
+      }
+    }
+
+    const axes = gp.axes || [];
+    const ls = applyRadialDeadzone(axes[0] || 0, axes[1] || 0, 0.18);
+    const rs = applyRadialDeadzone(axes[2] || 0, axes[3] || 0, 0.18);
+    const dpadX = (gpBtnPressed(gp, 15) ? 1 : 0) - (gpBtnPressed(gp, 14) ? 1 : 0);
+    const dpadY = (gpBtnPressed(gp, 13) ? 1 : 0) - (gpBtnPressed(gp, 12) ? 1 : 0);
+
+    let mx = ls.x;
+    let my = ls.y;
+    if (dpadX !== 0 || dpadY !== 0) {
+      const dlen = Math.hypot(dpadX, dpadY);
+      mx = dpadX / dlen;
+      my = dpadY / dlen;
+    }
+
+    const rtVal = gpBtnValue(gp, 7);
+    const ltVal = gpBtnValue(gp, 6);
+    const anyBtn = gp.buttons && gp.buttons.some((b) => b && (b.pressed || b.value > 0.25));
+    const hasActivity = anyBtn || ls.mag > 0.18 || rs.mag > 0.18;
+
+    if (hasActivity) {
+      sfx.unlock();
+      if (!input.isGamepad) setGamepadMode(true);
+    }
+
+    gpState.mx = mx;
+    gpState.my = my;
+    gpState.aimX = rs.x;
+    gpState.aimY = rs.y;
+    gpState.aimMag = rs.mag;
+    gpState.rt = rtVal;
+    if (rs.mag > 0.05) {
+      gpState.aimAngle = Math.atan2(rs.y, rs.x);
+      input.lastRawAim = gpState.aimAngle;
+    }
+
+    // Edge-triggered actions
+    const aJust = gpJustPressed(gp, 0);     // A / Cross
+    const bJust = gpJustPressed(gp, 1);     // B / Circle
+    const xJust = gpJustPressed(gp, 2);     // X / Square
+    const yJust = gpJustPressed(gp, 3);     // Y / Triangle
+    const lbJust = gpJustPressed(gp, 4);    // LB / L1
+    const rbJust = gpJustPressed(gp, 5);    // RB / R1
+    const ltJust = ltVal > 0.45 && !(gpState.prevButtons[6]);
+    const backJust = gpJustPressed(gp, 8);  // View / Share / Select
+    const startJust = gpJustPressed(gp, 9); // Menu / Options / Start
+    const r3Just = gpJustPressed(gp, 11);   // Right stick click
+    const leftJust = gpJustPressed(gp, 14) || (ls.x < -0.55 && gpState.prevNavX >= -0.55);
+    const rightJust = gpJustPressed(gp, 15) || (ls.x > 0.55 && gpState.prevNavX <= 0.55);
+    gpState.prevNavX = ls.x;
+
+    if (game.draftActive) {
+      const cardCount = game.draftOptions.length;
+      if (cardCount > 0) {
+        if (leftJust || lbJust) {
+          gpState.draftIndex = (gpState.draftIndex - 1 + cardCount) % cardCount;
+          sfx.play('click');
+          updateDraftGamepadHighlight();
+        } else if (rightJust || rbJust) {
+          gpState.draftIndex = (gpState.draftIndex + 1) % cardCount;
+          sfx.play('click');
+          updateDraftGamepadHighlight();
+        } else if (aJust) {
+          selectDraftCard(gpState.draftIndex);
+        }
+      }
+    } else if (game.phase === 'playing') {
+      const pauseOpen = !dom.pauseOverlay.classList.contains('hidden');
+      if (startJust || (pauseOpen && bJust)) {
+        togglePause();
+      } else if (!pauseOpen) {
+        if (aJust || rbJust || ltJust) input.dashQueued = true;
+        if (xJust || lbJust) input.reloadQueued = true;
+        if (yJust && game.activeCrateOffer) {
+          equipCrateOffer();
+          triggerRumble(0.25, 0.25, 65);
+        } else if (bJust && game.activeCrateOffer && dom.crateSkipBtn) {
+          dom.crateSkipBtn.click();
+        }
+        if (backJust || r3Just) {
+          dom.hudAimToggleBtn.click();
+        }
+      }
+    } else if (game.phase === 'paused') {
+      if (startJust || bJust || aJust) {
+        togglePause();
+      }
+    } else if (game.phase === 'gameover') {
+      if (gpState.gameOverLock <= 0 && (startJust || aJust) && dom.playAgainBtn) {
+        dom.playAgainBtn.click();
+      }
+    }
+
+    // Store button states for next frame's edge detection
+    const len = gp.buttons ? gp.buttons.length : 0;
+    if (gpState.prevButtons.length !== len) gpState.prevButtons = new Array(len).fill(false);
+    for (let i = 0; i < len; i++) {
+      gpState.prevButtons[i] = i === 6 ? (ltVal > 0.45) : gpBtnPressed(gp, i);
+    }
+  }
+
+  window.addEventListener('gamepadconnected', (e) => {
+    const gp = e.gamepad;
+    if (!gp) return;
+    input.gamepad.connected = true;
+    input.gamepad.index = gp.index;
+    input.gamepad.id = gp.id || 'Gamepad';
+    input.gamepad.prevButtons = new Array(gp.buttons ? gp.buttons.length : 0).fill(false);
+    setGamepadMode(true);
+    const shortName = (gp.id || 'Controller').split('(')[0].trim().slice(0, 26);
+    if (gp.mapping && gp.mapping !== 'standard') {
+      input.gamepad.warnedNonStandard = true;
+      showToast(`Controller ready (${shortName}) — non-standard mapping`, 'warn');
+    } else {
+      input.gamepad.warnedNonStandard = false;
+      showToast(`Controller ready: ${shortName}`, 'ok');
+    }
+  });
+
+  window.addEventListener('gamepaddisconnected', (e) => {
+    if (e.gamepad && e.gamepad.index === input.gamepad.index) {
+      input.gamepad.connected = false;
+      input.gamepad.index = -1;
+      input.gamepad.mx = 0;
+      input.gamepad.my = 0;
+      input.gamepad.aimMag = 0;
+      input.gamepad.rt = 0;
+      input.gamepad.prevButtons = [];
+      setGamepadMode(false);
+      showToast('Controller disconnected', 'warn');
+    }
+  });
 
   function snap8Way(dx, dy, stick) {
     const rawMag = Math.hypot(dx, dy);
@@ -896,6 +1181,7 @@
 
   function handleCanvasPointerDown(e) {
     sfx.unlock();
+    if (input.isGamepad) setGamepadMode(false);
     if (game.phase !== 'playing') return;
 
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
@@ -987,6 +1273,7 @@
         input.rightStick.dx = 0;
         input.rightStick.dy = 0;
         input.rightStick.mag = 0;
+        input.rightStick.armed = false;
       }
     } else {
       if (e.button === 0) input.mouseDown = false;
@@ -1005,6 +1292,7 @@
     input.rightStick.dx = 0;
     input.rightStick.dy = 0;
     input.rightStick.mag = 0;
+    input.rightStick.armed = false;
     input.mouseDown = false;
     input.keys.clear();
   }
@@ -1020,6 +1308,7 @@
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
+    if (input.isGamepad) setGamepadMode(false);
     const k = e.key.toLowerCase();
     input.keys.add(k);
 
@@ -1655,6 +1944,7 @@
     dom.disconnectOverlay.classList.add('hidden');
     dom.levelUpOverlay.classList.add('hidden');
     dom.cratePrompt.classList.add('hidden');
+    if (dom.touchEquipBtn) dom.touchEquipBtn.classList.add('hidden');
     dom.downedBanner.classList.add('hidden');
     dom.hud.classList.remove('hidden');
 
@@ -1699,6 +1989,7 @@
     dom.gameOverOverlay.classList.add('hidden');
     dom.disconnectOverlay.classList.add('hidden');
     dom.cratePrompt.classList.add('hidden');
+    if (dom.touchEquipBtn) dom.touchEquipBtn.classList.add('hidden');
     dom.lobbyOverlay.classList.remove('hidden');
     dom.stagingView.classList.add('hidden');
     dom.menuView.classList.remove('hidden');
@@ -1996,6 +2287,9 @@
       dom.upgradeCards.appendChild(btn);
     });
     resetSticks();
+    input.gamepad.draftIndex = 0;
+    if (input.isGamepad) updateDraftGamepadHighlight();
+    triggerRumble(0.22, 0.3, 90);
     dom.levelUpOverlay.classList.remove('hidden');
   }
 
@@ -2077,11 +2371,16 @@
     const aimDeg = Math.round(newWs.aimConeHalfDeg * 2);
     dom.crateStatsText.textContent = `DMG ${dmgDiff >= 0 ? '+' : ''}${dmgDiff} · AIM ${aimDeg}°`;
     dom.cratePrompt.classList.remove('hidden');
+    if (dom.touchEquipBtn) {
+      dom.touchEquipBtn.style.setProperty('--crate-glow', newWs.rarity.color);
+      dom.touchEquipBtn.classList.remove('hidden');
+    }
   }
 
   function hideCrateOffer() {
     game.activeCrateOffer = null;
     dom.cratePrompt.classList.add('hidden');
+    if (dom.touchEquipBtn) dom.touchEquipBtn.classList.add('hidden');
   }
 
   function equipCrateOffer() {
@@ -2330,6 +2629,7 @@
     p.flash = 0.14;
     if (p.id === game.localId) {
       game.hurtFlash = 0.85;
+      triggerRumble(0.6, 0.4, 140);
       addShake(5.5);
       sfx.play('hurt');
     } else if (game.mode === 'host') {
@@ -2383,6 +2683,7 @@
   function showGameOverModal(stats) {
     resetSticks();
     game.phase = 'gameover';
+    input.gamepad.gameOverLock = 0.7;
     closeDraftUI();
     hideCrateOffer();
     dom.downedBanner.classList.add('hidden');
@@ -2853,9 +3154,13 @@
     const lp = getLocalPlayer();
     if (!lp) return;
 
-    // Combine touch floating stick + desktop WASD cleanly
+    // Combine touch floating stick + gamepad + desktop WASD cleanly
     let mx = input.leftStick.dx;
     let my = input.leftStick.dy;
+    if (input.isGamepad && input.gamepad.connected && (Math.abs(input.gamepad.mx) > 0 || Math.abs(input.gamepad.my) > 0)) {
+      mx = input.gamepad.mx;
+      my = input.gamepad.my;
+    }
     let kx = 0, ky = 0;
     if (input.keys.has('w') || input.keys.has('arrowup')) ky -= 1;
     if (input.keys.has('s') || input.keys.has('arrowdown')) ky += 1;
@@ -2870,17 +3175,23 @@
     let rawAim = input.lastRawAim;
     let firing = false;
     let autoFire = false;
-    if (input.rightStick.active && input.rightStick.mag >= 0.14) {
+    if (input.rightStick.active && input.rightStick.mag >= STICK_DEADZONE) {
       rawAim = input.rightStick.angle;
-      autoFire = true;
+      autoFire = saveData.stickMode === 'twozone' ? !!input.rightStick.armed : true;
+    } else if (input.isGamepad && input.gamepad.connected) {
+      if (input.gamepad.aimMag > 0.05) {
+        rawAim = input.gamepad.aimAngle;
+      }
+      if (input.gamepad.rt > 0.25) {
+        firing = true;
+      } else if (input.gamepad.aimMag >= 0.30) {
+        autoFire = true;
+      }
     } else if (!input.isTouch && input.mouseMoved) {
       const mw = screenToWorld(input.mouseX, input.mouseY);
       rawAim = Math.atan2(mw.y - lp.y, mw.x - lp.x);
       input.lastRawAim = rawAim;
       firing = input.mouseDown;
-    } else if (Math.hypot(mx, my) > 0.2) {
-      // Subtle aim-follow movement when not touching right stick
-      if (!input.rightStick.active) rawAim = input.lastRawAim;
     }
 
     lp.inMx = mx;
@@ -3047,7 +3358,7 @@
         else if (ev.k === 'sfx') sfx.play(ev.s);
         else if (ev.k === 'wave') showWaveBanner(ev.w, ev.sub);
         else if (ev.k === 'hurt' && ev.id === game.localId) {
-          game.hurtFlash = 0.85; addShake(5.5); sfx.play('hurt');
+          game.hurtFlash = 0.85; addShake(5.5); sfx.play('hurt'); triggerRumble(0.6, 0.4, 140);
         }
       }
     }
@@ -3345,33 +3656,108 @@
 
   function drawCrates(time) {
     for (const c of game.crates) {
-      const rar = RARITIES[c.rarityIdx];
-      const pulse = 1 + Math.sin(time * 4.5 + c.bob) * 0.14;
+      const rar = RARITIES[c.rarityIdx] || RARITIES[0];
+      const pulse = 1 + Math.sin(time * 4.2 + c.bob) * 0.12;
+      const hoverY = Math.sin(time * 3.0 + c.bob) * 2.0;
+
       ctx.save();
       ctx.translate(c.x, c.y);
 
-      // Outer rarity beacon ring
-      ctx.strokeStyle = rar.color;
+      // Radial rarity glow aura underneath the weapon case
+      const glowR = 40 * pulse;
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, glowR);
+      grad.addColorStop(0, rar.color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalAlpha = 0.42;
-      ctx.lineWidth = 2;
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, 32 * pulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle outer beacon ring
+      ctx.strokeStyle = rar.color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30 * pulse, 0, Math.PI * 2);
       ctx.stroke();
 
+      // Ground drop shadow
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 21, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Case body (slight floating bob)
+      ctx.translate(0, hoverY);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(-16, -12, 36, 30);
 
-      ctx.fillStyle = '#1e2636';
-      ctx.fillRect(-18, -15, 36, 30);
+      const cw = 42;
+      const ch = 26;
+      const hw = cw * 0.5;
+      const hh = ch * 0.5;
+
+      // Top carry handle
       ctx.strokeStyle = rar.color;
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(-18, -15, 36, 30);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -hh);
+      ctx.lineTo(-7, -hh - 4);
+      ctx.lineTo(7, -hh - 4);
+      ctx.lineTo(7, -hh);
+      ctx.stroke();
 
-      // Diagonal tech stripe
+      // Hard-shell dark gun case (roundRect with legacy WebView fallback)
+      ctx.fillStyle = '#151c28';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-hw, -hh, cw, ch, 4);
+      else ctx.rect(-hw, -hh, cw, ch);
+      ctx.fill();
+
+      // Inner recessed panel
+      ctx.fillStyle = '#1f293a';
+      ctx.fillRect(-hw + 4, -hh + 4, cw - 8, ch - 8);
+
+      // Horizontal lid seam
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 2, -hh + 6);
+      ctx.lineTo(hw - 2, -hh + 6);
+      ctx.stroke();
+
+      // Glowing rarity border
+      ctx.strokeStyle = rar.color;
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = rar.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-hw, -hh, cw, ch, 4);
+      else ctx.rect(-hw, -hh, cw, ch);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Side tactical latches
       ctx.fillStyle = rar.color;
-      ctx.fillRect(-10, -3, 20, 6);
-      ctx.fillRect(-3, -10, 6, 20);
+      ctx.fillRect(-13, -hh - 1, 5, 4);
+      ctx.fillRect(8, -hh - 1, 5, 4);
+
+      // Crisp clean weapon silhouette inside (same icon on all weapon crates — no '+' cross!)
+      ctx.fillStyle = rar.color;
+      ctx.beginPath();
+      ctx.moveTo(-13, 3);
+      ctx.lineTo(-8, 1);
+      ctx.lineTo(-8, 5);
+      ctx.lineTo(-13, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(-8, -1.5, 19, 4.2);
+      ctx.fillRect(11, -0.5, 5, 2.2);
+      ctx.fillRect(-4, 2.5, 3.2, 5.2);
+      ctx.fillRect(2, 2.5, 2.6, 5.8);
+      ctx.fillRect(-2, -3.6, 5, 1.8);
+
       ctx.restore();
     }
   }
@@ -3857,7 +4243,7 @@
   }
 
   function drawVirtualJoysticks() {
-    if (game.phase !== 'playing' || !input.isTouch) return;
+    if (game.phase !== 'playing' || !input.isTouch || input.isGamepad) return;
 
     // Subtle resting thumb hints before first active press
     if (!input.leftStick.active) {
@@ -4108,6 +4494,8 @@
     const rawDt = Math.min((now - lastFrame) / 1000, 0.05);
     lastFrame = now;
 
+    pollGamepad(rawDt);
+
     if (game.phase === 'playing') {
       if (game.mode === 'client') {
         updateClientInterpolation(rawDt);
@@ -4228,11 +4616,48 @@
     showToast(game.smartAimEnabled ? 'Smart-Aim Assist ON' : 'Smart-Aim OFF (Raw Aim)', game.smartAimEnabled ? 'ok' : 'warn');
   });
 
+  function syncStickModeButtons() {
+    const isTwoZone = saveData.stickMode === 'twozone';
+    const label = isTwoZone ? '2-ZONE' : 'AUTO';
+    if (dom.hudStickModeBtn) {
+      dom.hudStickModeBtn.textContent = label;
+      dom.hudStickModeBtn.classList.toggle('active', isTwoZone);
+    }
+    if (dom.pauseStickModeBtn) {
+      dom.pauseStickModeBtn.textContent = label;
+    }
+  }
+
+  function toggleStickMode() {
+    sfx.unlock(); sfx.play('click');
+    saveData.stickMode = saveData.stickMode === 'twozone' ? 'auto' : 'twozone';
+    input.rightStick.armed = false;
+    persistSave();
+    syncStickModeButtons();
+    showToast(
+      saveData.stickMode === 'twozone'
+        ? 'Right Stick: 2-ZONE (push outer ring to fire)'
+        : 'Right Stick: AUTO (aim anywhere to fire)',
+      saveData.stickMode === 'twozone' ? 'ok' : 'warn'
+    );
+  }
+
+  if (dom.hudStickModeBtn) dom.hudStickModeBtn.addEventListener('click', toggleStickMode);
+  if (dom.pauseStickModeBtn) dom.pauseStickModeBtn.addEventListener('click', toggleStickMode);
+
   dom.hudPauseBtn.addEventListener('click', () => { sfx.play('click'); togglePause(); });
   dom.resumeBtn.addEventListener('click', () => { sfx.play('click'); dom.pauseOverlay.classList.add('hidden'); if (game.phase === 'paused') game.phase = 'playing'; });
   dom.quitToLobbyBtn.addEventListener('click', () => { sfx.play('click'); returnToMenuView(); });
 
   dom.crateEquipBtn.addEventListener('click', equipCrateOffer);
+  if (dom.touchEquipBtn) {
+    dom.touchEquipBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      sfx.unlock();
+      equipCrateOffer();
+    });
+  }
   dom.crateSkipBtn.addEventListener('click', () => {
     if (game.activeCrateOffer) game.crateDismissedId = game.activeCrateOffer.id;
     hideCrateOffer();
@@ -4255,6 +4680,7 @@
   buildAsphaltPattern();
   initColorPicker();
   syncMuteButtons();
+  syncStickModeButtons();
   updateBestDisplay();
   resizeCanvas();
 

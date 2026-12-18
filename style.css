@@ -1535,3 +1535,42 @@ body.is-touch #hudStickModeBtn {
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+
+/* Gamepad / Controller mode */
+body.is-gamepad .touch-actions {
+  display: none !important;
+}
+body.is-gamepad #hudStickModeBtn {
+  display: none !important;
+}
+body.is-gamepad .upg-card.gp-focused {
+  outline: 2.5px solid #38bdf8;
+  outline-offset: 2px;
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+}
+
+/* Right-side touch crate EQUIP button (comfortably spaced above Dash/Reload) */
+.btn-equip-touch {
+  position: fixed;
+  right: max(22px, calc(var(--safe-r) + 16px));
+  bottom: max(112px, calc(var(--safe-b) + 106px));
+  width: 60px;
+  height: 60px;
+  display: none;
+  border-width: 2px;
+  border-color: var(--crate-glow, #fbbf24);
+  background: rgba(18, 22, 34, 0.84);
+  color: var(--crate-glow, #fbbf24);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--crate-glow, #fbbf24) 48%, transparent);
+  z-index: 15;
+  animation: pulseBorder 0.9s infinite alternate;
+}
+.btn-equip-touch .action-label {
+  color: #f8fafc;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+body.is-touch:not(.is-gamepad) .btn-equip-touch:not(.hidden) {
+  display: flex;
+}
