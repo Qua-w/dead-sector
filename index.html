@@ -7,12 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0d1016" />
+  <meta name="apple-mobile-web-app-title" content="Dead Sector" />
+  <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js" defer></script>
+  <script src="game.js?v=7" defer></script>
 </head>
 <body>
   <div id="app">
@@ -52,7 +54,7 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <span class="brand-badge">P2P · 1–4 SQUAD</span>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v7.0</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
@@ -206,6 +208,14 @@
               <line x1="2" y1="12" x2="6" y2="12"/>
               <line x1="18" y1="12" x2="22" y2="12"/>
               <circle cx="12" cy="12" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button id="hudFullscreenBtn" class="hud-icon-btn hidden" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"/>
+              <polyline points="9 21 3 21 3 15"/>
+              <line x1="21" y1="3" x2="14" y2="10"/>
+              <line x1="3" y1="21" x2="10" y2="14"/>
             </svg>
           </button>
           <button id="hudMuteBtn" class="hud-icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">

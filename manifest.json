@@ -1,0 +1,10 @@
+{
+  "name": "DEAD SECTOR",
+  "short_name": "Dead Sector",
+  "description": "Tactical neon-outbreak co-op zombie survival",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1016",
+  "theme_color": "#0d1016"
+}

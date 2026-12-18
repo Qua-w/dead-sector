@@ -1550,27 +1550,54 @@ body.is-gamepad .upg-card.gp-focused {
   box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
 }
 
+/* Version badge in lobby header */
+.brand-top-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.version-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
 /* Right-side touch crate EQUIP button (comfortably spaced above Dash/Reload) */
-.btn-equip-touch {
-  position: fixed;
+#touchEquipBtn {
+  position: fixed !important;
   right: max(22px, calc(var(--safe-r) + 16px));
   bottom: max(112px, calc(var(--safe-b) + 106px));
-  width: 60px;
-  height: 60px;
+  width: 62px;
+  height: 62px;
   display: none;
-  border-width: 2px;
-  border-color: var(--crate-glow, #fbbf24);
-  background: rgba(18, 22, 34, 0.84);
+  border: 2px solid var(--crate-glow, #fbbf24);
+  background: rgba(18, 22, 34, 0.88);
   color: var(--crate-glow, #fbbf24);
-  box-shadow: 0 0 20px color-mix(in srgb, var(--crate-glow, #fbbf24) 48%, transparent);
-  z-index: 15;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.38);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--crate-glow, #fbbf24) 55%, transparent);
+  z-index: 20;
   animation: pulseBorder 0.9s infinite alternate;
 }
-.btn-equip-touch .action-label {
+#touchEquipBtn .action-label {
   color: #f8fafc;
   font-size: 9px;
+  font-weight: 800;
   letter-spacing: 0.08em;
 }
-body.is-touch:not(.is-gamepad) .btn-equip-touch:not(.hidden) {
-  display: flex;
+body.is-touch:not(.is-gamepad) #touchEquipBtn:not(.hidden) {
+  display: flex !important;
+}
+/* On touch, avoid duplicate bottom EQUIP button — keep compact stats + KEEP strip */
+body.is-touch:not(.is-gamepad) #crateEquipBtn {
+  display: none;
+}
+body.is-touch:not(.is-gamepad) .crate-prompt {
+  gap: 8px;
+  padding: 6px 10px;
 }

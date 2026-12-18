@@ -366,6 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
+  const GAME_VERSION = 'v7.0';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -655,6 +656,8 @@
     hudRoomCode: el('hudRoomCode'),
     hudAimToggleBtn: el('hudAimToggleBtn'),
     hudStickModeBtn: el('hudStickModeBtn'),
+    versionBadge: el('versionBadge'),
+    hudFullscreenBtn: el('hudFullscreenBtn'),
     hudMuteBtn: el('hudMuteBtn'),
     hudPauseBtn: el('hudPauseBtn'),
 
@@ -4606,6 +4609,24 @@
   dom.lobbyMuteBtn.addEventListener('click', () => { sfx.unlock(); sfx.setMuted(!sfx.muted); syncMuteButtons(); });
   dom.hudMuteBtn.addEventListener('click', () => { sfx.unlock(); sfx.setMuted(!sfx.muted); syncMuteButtons(); });
 
+  const canFullscreen = !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
+  if (dom.hudFullscreenBtn && canFullscreen) {
+    dom.hudFullscreenBtn.classList.remove('hidden');
+    const syncFsBtn = () => {
+      dom.hudFullscreenBtn.classList.toggle('active', !!document.fullscreenElement);
+    };
+    dom.hudFullscreenBtn.addEventListener('click', () => {
+      sfx.unlock(); sfx.play('click');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFsBtn);
+    syncFsBtn();
+  }
+
   dom.hudAimToggleBtn.classList.toggle('active', game.smartAimEnabled);
   dom.hudAimToggleBtn.addEventListener('click', () => {
     sfx.unlock(); sfx.play('click');
@@ -4681,6 +4702,7 @@
   initColorPicker();
   syncMuteButtons();
   syncStickModeButtons();
+  if (dom.versionBadge) dom.versionBadge.textContent = GAME_VERSION;
   updateBestDisplay();
   resizeCanvas();
 
