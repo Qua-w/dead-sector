@@ -366,7 +366,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.1.0';
+  const GAME_VERSION = 'v8.1.1';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -674,15 +674,18 @@
     crateSkipBtn: el('crateSkipBtn'),
     touchEquipBtn: el('touchEquipBtn'),
 
-    hudWeaponCard: el('hudWeaponCard'),
-    hudWeaponRarity: el('hudWeaponRarity'),
-    hudWeaponName: el('hudWeaponName'),
-    hudSmartAimText: el('hudSmartAimText'),
-    hudAmmoText: el('hudAmmoText'),
-    hudMagText: el('hudMagText'),
-    hudAltWeaponBtn: el('hudAltWeaponBtn'),
-    hudAltSwapLabel: el('hudAltSwapLabel'),
-    hudAltWeaponName: el('hudAltWeaponName'),
+    hudSlot0Btn: el('hudSlot0Btn'),
+    hudSlot0Rarity: el('hudSlot0Rarity'),
+    hudSlot0Ammo: el('hudSlot0Ammo'),
+    hudSlot0Icon: el('hudSlot0Icon'),
+    hudSlot0Name: el('hudSlot0Name'),
+    hudSlot0Sub: el('hudSlot0Sub'),
+    hudSlot1Btn: el('hudSlot1Btn'),
+    hudSlot1Rarity: el('hudSlot1Rarity'),
+    hudSlot1Ammo: el('hudSlot1Ammo'),
+    hudSlot1Icon: el('hudSlot1Icon'),
+    hudSlot1Name: el('hudSlot1Name'),
+    hudSlot1Sub: el('hudSlot1Sub'),
     hudDropWeaponBtn: el('hudDropWeaponBtn'),
     hudDropLabel: el('hudDropLabel'),
     hudUpgradesRow: el('hudUpgradesRow'),
@@ -2740,15 +2743,15 @@
       weaponId: dropped.weaponId,
       rarityIdx: dropped.rarityIdx,
       bob: Math.random() * Math.PI * 2,
+      ttl: 35,
+      dropOwnerId: playerId,
+      dropGrace: 2.0,
     };
     game.crates.push(newCrate);
     if (playerId === game.localId) {
-      game.crateDismissedId = newCrate.id;
       const wsDrop = getWeaponStats(dropped.weaponId, dropped.rarityIdx, p.upgrades);
       showToast(`Dropped ${wsDrop.rarity.label} ${wsDrop.name}`, 'warn');
       sfx.play('click');
-    } else {
-      p._lastCrateOffer = newCrate.id;
     }
     p.weaponSlots[p.activeSlot] = null;
     applyWeaponSlot(p, otherSlot);
@@ -2812,10 +2815,11 @@
           weaponId: replaced.weaponId,
           rarityIdx: replaced.rarityIdx,
           bob: Math.random() * Math.PI * 2,
+          ttl: 35,
+          dropOwnerId: playerId,
+          dropGrace: 2.0,
         };
         game.crates.push(dropCrate);
-        if (playerId === game.localId) game.crateDismissedId = dropCrate.id;
-        else p._lastCrateOffer = dropCrate.id;
       }
       p.weaponSlots[p.activeSlot] = { weaponId: c.weaponId, rarityIdx: c.rarityIdx, ammo: newWs.mag };
       applyWeaponSlot(p, p.activeSlot);
@@ -3538,11 +3542,25 @@
       }
     }
 
-    // 8. Weapon Crates proximity offers
-    for (const c of game.crates) {
+    // 8. Weapon Crates lifecycle (grace timer, auto-despawn) + proximity offers
+    for (let ci = game.crates.length - 1; ci >= 0; ci--) {
+      const c = game.crates[ci];
       c.bob += dt * 3;
+      if (typeof c.dropGrace === 'number' && c.dropGrace > 0) {
+        c.dropGrace = Math.max(0, c.dropGrace - dt);
+        if (c.dropGrace <= 0) c.dropOwnerId = null;
+      }
+      if (typeof c.ttl !== 'number') c.ttl = 65;
+      c.ttl -= dt;
+      if (c.ttl <= 0) {
+        if (game.activeCrateOffer && game.activeCrateOffer.id === c.id) hideCrateOffer();
+        spawnParticles(c.x, c.y, '#94a3b8', 8, 25, 90, 0.2, 0.4, 2.5);
+        game.crates.splice(ci, 1);
+        continue;
+      }
       for (const p of game.players) {
         if (p.state !== 'alive') continue;
+        if (c.dropOwnerId === p.id && c.dropGrace > 0) continue;
         if (dist(p.x, p.y, c.x, c.y) < 58) {
           if (p.id === game.localId) {
             if (!game.activeCrateOffer || game.activeCrateOffer.id !== c.id) {
@@ -3645,7 +3663,7 @@
       if (!g.active) continue;
       gems.push([Math.round(g.x), Math.round(g.y), g.val]);
     }
-    const crates = game.crates.map((c) => [c.id, Math.round(c.x), Math.round(c.y), c.weaponId, c.rarityIdx]);
+    const crates = game.crates.map((c) => [c.id, Math.round(c.x), Math.round(c.y), c.weaponId, c.rarityIdx, Math.round(c.ttl || 65)]);
     const projs = acidProjs.map((a) => [Math.round(a.x1), Math.round(a.y1), Math.round(a.tx), Math.round(a.ty), +(a.t / a.dur).toFixed(2)]);
     const pools = acidPools.map((ap) => [Math.round(ap.x), Math.round(ap.y), ap.r, +(ap.life / ap.maxLife).toFixed(2)]);
 
@@ -3758,7 +3776,7 @@
     }
 
     // Sync crates
-    game.crates = s.c.map((arr) => ({ id: arr[0], x: arr[1], y: arr[2], weaponId: arr[3], rarityIdx: arr[4], bob: game.elapsed * 3 }));
+    game.crates = s.c.map((arr) => ({ id: arr[0], x: arr[1], y: arr[2], weaponId: arr[3], rarityIdx: arr[4], bob: game.elapsed * 3, ttl: typeof arr[5] === 'number' ? arr[5] : 65 }));
 
     // Sync acid
     acidProjs.length = 0;
@@ -4074,6 +4092,7 @@
 
   function drawCrates(time) {
     for (const c of game.crates) {
+      if (typeof c.ttl === 'number' && c.ttl <= 8 && Math.floor(time * 8) % 2 === 0) continue;
       const rar = RARITIES[c.rarityIdx] || RARITIES[0];
       const pulse = 1 + Math.sin(time * 4.2 + c.bob) * 0.12;
       const hoverY = Math.sin(time * 3.0 + c.bob) * 2.0;
@@ -4539,14 +4558,14 @@
       const b = bulletPool.items[i];
       if (!b.active) continue;
       const spd = Math.hypot(b.vx, b.vy) || 1;
-      const tx = b.x - (b.vx / spd) * 18;
-      const ty = b.y - (b.vy / spd) * 18;
+      const lifeFrac = clamp(b.life / (b.maxLife || 1), 0, 1);
+      const tx = b.x - (b.vx / spd) * 7.5;
+      const ty = b.y - (b.vy / spd) * 7.5;
       ctx.save();
+      ctx.globalAlpha = lifeFrac < 0.45 ? (lifeFrac / 0.45) * 0.9 : 0.92;
       ctx.strokeStyle = b.color;
-      ctx.lineWidth = b.radius * 1.3;
+      ctx.lineWidth = Math.max(2, b.radius * 0.9);
       ctx.lineCap = 'round';
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(b.x, b.y);
@@ -4839,36 +4858,59 @@
     dom.hudAliveText.textContent = aliveHostiles === 0 ? 'CLEARING...' : `${aliveHostiles} HOSTILES`;
     dom.hudKillsText.textContent = `${game.totalKills} KILLS`;
 
-    // Dual Weapon pills & drop button
-    dom.hudWeaponCard.className = `weapon-pill rarity-${ws.rarity.key} weapon-pill-btn`;
-    dom.hudWeaponRarity.className = `rarity-tag rarity-${ws.rarity.key}`;
-    const otherSlotIdx = 1 - (lp.activeSlot || 0);
-    const otherSlot = lp.weaponSlots ? lp.weaponSlots[otherSlotIdx] : null;
-    if (dom.hudAltWeaponBtn) {
-      if (otherSlot) {
-        const ows = getWeaponStats(otherSlot.weaponId, otherSlot.rarityIdx, lp.upgrades);
-        dom.hudAltWeaponBtn.className = `alt-weapon-pill rarity-${ows.rarity.key}`;
-        dom.hudAltWeaponName.textContent = ows.name;
-        if (dom.hudAltSwapLabel) {
-          dom.hudAltSwapLabel.textContent = input.isGamepad ? '[Y] SWAP' : (input.isTouch ? 'SWAP' : '[Q] SWAP');
-        }
-      } else {
-        dom.hudAltWeaponBtn.classList.add('hidden');
+    // Side-by-Side Dual Weapon Slots with crisp SVG weapon icons
+    const getWepSVG = (wid) => {
+      switch (wid) {
+        case 'shotgun':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M2 12l5-2h7v3l-4 1-8 2z"/><rect x="13" y="7" width="21" height="3.2" rx="1"/><rect x="17" y="10.2" width="11" height="2" rx="0.6" opacity=".8"/><rect x="13" y="10" width="3" height="5" rx="0.6"/></svg>';
+        case 'smg':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="4" y="6" width="20" height="4" rx="1"/><rect x="24" y="7" width="8" height="2" rx="0.6"/><rect x="10" y="10" width="3.2" height="5.5" rx="0.6"/><rect x="16" y="10" width="2.6" height="6" rx="0.5"/><rect x="11" y="4" width="6" height="2" rx="0.5" opacity=".75"/></svg>';
+        case 'carbine':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M2 11l6-2v4l-6 1z"/><rect x="8" y="6.5" width="20" height="3.6" rx="0.8"/><rect x="28" y="7.4" width="6" height="1.8" rx="0.5"/><rect x="13" y="10" width="3" height="5" rx="0.6"/><path d="M18 10h2.8l-1 6h-2.5z"/><rect x="13" y="4.2" width="7" height="2" rx="0.5" opacity=".8"/></svg>';
+        case 'plasma':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M3 11l5-3v4l-5 1z"/><rect x="8" y="5.5" width="19" height="5" rx="1.4"/><circle cx="29" cy="8" r="2.6" opacity=".9"/><rect x="13" y="10.5" width="3" height="4.8" rx="0.6"/><rect x="18" y="7" width="6" height="2" fill="#0b111c" opacity=".65"/></svg>';
+        default: // pistol
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="9" y="5" width="19" height="4.5" rx="1"/><rect x="27" y="6" width="3" height="2.4" rx="0.5"/><path d="M11 9.5h4.2l-1.5 6h-4z"/><rect x="15" y="9.5" width="3.5" height="2.2" opacity=".65"/></svg>';
       }
-    }
+    };
+
+    const renderSlotCard = (slotIdx, btn, rarEl, ammoEl, iconEl, nameEl, subEl) => {
+      if (!btn) return;
+      const isAct = (lp.activeSlot || 0) === slotIdx;
+      const slot = (lp.weaponSlots && lp.weaponSlots[slotIdx]) || (isAct ? { weaponId: lp.weaponId, rarityIdx: lp.rarityIdx, ammo: lp.ammo } : null);
+      if (!slot) {
+        btn.className = 'wep-slot-card is-empty';
+        rarEl.className = 'rarity-tag';
+        rarEl.textContent = 'EMPTY';
+        ammoEl.textContent = '';
+        iconEl.innerHTML = '';
+        nameEl.textContent = 'Empty Slot';
+        subEl.textContent = 'Pick up crate';
+        return;
+      }
+      const sws = getWeaponStats(slot.weaponId, slot.rarityIdx, lp.upgrades);
+      btn.className = `wep-slot-card rarity-${sws.rarity.key}${isAct ? ' is-active' : ''}`;
+      rarEl.className = `rarity-tag rarity-${sws.rarity.key}`;
+      rarEl.textContent = sws.rarity.label;
+      const curAmmo = isAct ? (lp.reloading ? 'RLD' : lp.ammo) : Math.min(sws.mag, typeof slot.ammo === 'number' ? slot.ammo : sws.mag);
+      ammoEl.textContent = isAct && lp.reloading ? 'RLD' : `${curAmmo}/${sws.mag}`;
+      iconEl.innerHTML = getWepSVG(sws.id);
+      nameEl.textContent = sws.name;
+      subEl.textContent = isAct
+        ? (game.smartAimEnabled ? `LOCK ${Math.round(sws.aimConeHalfDeg * 2)}°` : 'RAW AIM')
+        : (input.isGamepad ? '[Y] SWAP' : (input.isTouch ? 'TAP SWAP' : `[${slotIdx + 1}] SWAP`));
+    };
+
+    renderSlotCard(0, dom.hudSlot0Btn, dom.hudSlot0Rarity, dom.hudSlot0Ammo, dom.hudSlot0Icon, dom.hudSlot0Name, dom.hudSlot0Sub);
+    renderSlotCard(1, dom.hudSlot1Btn, dom.hudSlot1Rarity, dom.hudSlot1Ammo, dom.hudSlot1Icon, dom.hudSlot1Name, dom.hudSlot1Sub);
+
+    const bothFilled = !!(lp.weaponSlots && lp.weaponSlots[0] && lp.weaponSlots[1]);
     if (dom.hudDropWeaponBtn) {
-      dom.hudDropWeaponBtn.classList.toggle('hidden', !otherSlot);
+      dom.hudDropWeaponBtn.classList.toggle('hidden', !bothFilled);
       if (dom.hudDropLabel) {
         dom.hudDropLabel.textContent = input.isGamepad ? '[L3] DROP' : (input.isTouch ? 'DROP' : '[G] DROP');
       }
     }
-    dom.hudWeaponRarity.textContent = ws.rarity.label;
-    dom.hudWeaponName.textContent = ws.name;
-    dom.hudSmartAimText.textContent = game.smartAimEnabled
-      ? `LOCK ${Math.round(ws.aimConeHalfDeg * 2)}°`
-      : 'RAW AIM';
-    dom.hudAmmoText.textContent = lp.reloading ? 'RLD' : lp.ammo;
-    dom.hudMagText.textContent = lp.reloading ? '' : `/${ws.mag}`;
 
     // Radial progress rings on mobile buttons
     const dashFrac = clamp(lp.dashCd / (lp.dashMaxCd || 2.2), 0, 1);
@@ -5106,16 +5148,16 @@
   dom.quitToLobbyBtn.addEventListener('click', () => { sfx.play('click'); returnToMenuView(); });
 
   dom.crateEquipBtn.addEventListener('click', equipCrateOffer);
-  if (dom.hudWeaponCard) {
-    dom.hudWeaponCard.addEventListener('pointerdown', (e) => {
+  if (dom.hudSlot0Btn) {
+    dom.hudSlot0Btn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      if (game.phase === 'playing') requestSwapWeapon();
+      if (game.phase === 'playing') requestSwapWeapon(0);
     });
   }
-  if (dom.hudAltWeaponBtn) {
-    dom.hudAltWeaponBtn.addEventListener('pointerdown', (e) => {
+  if (dom.hudSlot1Btn) {
+    dom.hudSlot1Btn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      if (game.phase === 'playing') requestSwapWeapon();
+      if (game.phase === 'playing') requestSwapWeapon(1);
     });
   }
   if (dom.hudDropWeaponBtn) {

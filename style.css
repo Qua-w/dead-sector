@@ -1798,3 +1798,124 @@ body.is-gamepad .gp-focused {
   .alt-weapon-pill strong { font-size: 9.5px; max-width: 72px; }
   .drop-weapon-btn { padding: 6px 7px; font-size: 8.5px; }
 }
+
+/* ==================== v8.1.1: SIDE-BY-SIDE WEAPON SLOT CARDS ==================== */
+.wep-slot-card {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 158px;
+  padding: 6px 9px;
+  border-radius: 11px;
+  background: rgba(12, 16, 24, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0.68;
+  transition: opacity 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.1s ease;
+}
+.wep-slot-card:active {
+  transform: scale(0.96);
+}
+.wep-slot-card.is-empty {
+  border-style: dashed;
+  opacity: 0.45;
+  cursor: default;
+}
+.wep-slot-card.rarity-common { border-color: rgba(203, 213, 225, 0.42); }
+.wep-slot-card.rarity-rare { border-color: rgba(56, 189, 248, 0.55); }
+.wep-slot-card.rarity-epic { border-color: rgba(192, 132, 252, 0.6); }
+.wep-slot-card.rarity-legendary { border-color: rgba(251, 191, 36, 0.72); }
+
+.wep-slot-card.is-active {
+  opacity: 1;
+  background: rgba(14, 21, 34, 0.94);
+  border-width: 2px;
+  transform: translateY(-2px);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), inset 0 0 10px rgba(0, 240, 255, 0.08);
+}
+.wep-slot-card.is-active.rarity-common { border-color: #e2e8f0; box-shadow: 0 0 16px rgba(226, 232, 240, 0.35); }
+.wep-slot-card.is-active.rarity-rare { border-color: #38bdf8; box-shadow: 0 0 18px rgba(56, 189, 248, 0.45); }
+.wep-slot-card.is-active.rarity-epic { border-color: #c084fc; box-shadow: 0 0 18px rgba(192, 132, 252, 0.5); }
+.wep-slot-card.is-active.rarity-legendary { border-color: #fbbf24; box-shadow: 0 0 20px rgba(251, 191, 36, 0.52); }
+
+.wep-slot-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.wep-slot-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 900;
+  color: #0b111c;
+  background: rgba(226, 232, 240, 0.85);
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.35;
+}
+.wep-slot-card.is-active .wep-slot-num {
+  background: var(--cyan);
+}
+.wep-slot-ammo {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.wep-slot-mid {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.wep-slot-icon {
+  width: 34px;
+  height: 18px;
+  flex: 0 0 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+}
+.wep-slot-icon svg {
+  width: 34px;
+  height: 18px;
+  display: block;
+}
+.wep-slot-card.rarity-rare .wep-slot-icon { color: #38bdf8; }
+.wep-slot-card.rarity-epic .wep-slot-icon { color: #c084fc; }
+.wep-slot-card.rarity-legendary .wep-slot-icon { color: #fbbf24; }
+
+.wep-slot-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wep-slot-meta strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wep-slot-sub {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .wep-slot-card { width: 132px; padding: 5px 7px; }
+  .wep-slot-icon { width: 26px; flex-basis: 26px; }
+  .wep-slot-icon svg { width: 26px; height: 15px; }
+  .wep-slot-meta strong { font-size: 9.5px; }
+  .wep-slot-ammo { font-size: 9px; }
+}

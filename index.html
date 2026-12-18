@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="Dead Sector" />
   <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css?v=8.1.0" />
+  <link rel="stylesheet" href="style.css?v=8.1.1" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js?v=8.1.0" defer></script>
+  <script src="game.js?v=8.1.1" defer></script>
 </head>
 <body>
   <div id="app">
@@ -54,7 +54,7 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.1.0</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.1.1</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
@@ -257,24 +257,39 @@
         </div>
       </div>
 
-      <!-- Bottom Center: Dual Weapon Slots + Drop Button -->
+      <!-- Bottom Center: Side-by-Side Dual Weapon Slots + Drop Button -->
       <div class="hud-bottom-center">
         <div class="weapon-bar-row">
-          <button id="hudWeaponCard" class="weapon-pill rarity-common weapon-pill-btn" type="button" title="Swap Weapon (Q / Y)">
-            <span id="hudWeaponRarity" class="rarity-tag">COMMON</span>
-            <div class="weapon-meta">
-              <strong id="hudWeaponName">Tactical Pistol</strong>
-              <span id="hudSmartAimText" class="aim-stat">LOCK 16°</span>
+          <button id="hudSlot0Btn" class="wep-slot-card rarity-common is-active" type="button" aria-label="Weapon Slot 1">
+            <div class="wep-slot-top">
+              <span class="wep-slot-num">1</span>
+              <span id="hudSlot0Rarity" class="rarity-tag rarity-common">COMMON</span>
+              <span id="hudSlot0Ammo" class="wep-slot-ammo">14/14</span>
             </div>
-            <div class="ammo-meta">
-              <strong id="hudAmmoText">14</strong>
-              <span id="hudMagText">/14</span>
+            <div class="wep-slot-mid">
+              <span id="hudSlot0Icon" class="wep-slot-icon" aria-hidden="true"></span>
+              <div class="wep-slot-meta">
+                <strong id="hudSlot0Name">Tactical Pistol</strong>
+                <span id="hudSlot0Sub" class="wep-slot-sub">LOCK 16°</span>
+              </div>
             </div>
           </button>
-          <button id="hudAltWeaponBtn" class="alt-weapon-pill hidden" type="button" title="Switch to secondary weapon" aria-label="Switch to secondary weapon">
-            <span class="alt-slot-tag" id="hudAltSwapLabel">SWAP</span>
-            <strong id="hudAltWeaponName">—</strong>
+
+          <button id="hudSlot1Btn" class="wep-slot-card is-empty" type="button" aria-label="Weapon Slot 2">
+            <div class="wep-slot-top">
+              <span class="wep-slot-num">2</span>
+              <span id="hudSlot1Rarity" class="rarity-tag">EMPTY</span>
+              <span id="hudSlot1Ammo" class="wep-slot-ammo"></span>
+            </div>
+            <div class="wep-slot-mid">
+              <span id="hudSlot1Icon" class="wep-slot-icon" aria-hidden="true"></span>
+              <div class="wep-slot-meta">
+                <strong id="hudSlot1Name">Empty Slot</strong>
+                <span id="hudSlot1Sub" class="wep-slot-sub">Pick up crate</span>
+              </div>
+            </div>
           </button>
+
           <button id="hudDropWeaponBtn" class="drop-weapon-btn hidden" type="button" title="Drop active weapon (G / L3)" aria-label="Drop active weapon">
             <span id="hudDropLabel">DROP</span>
           </button>
