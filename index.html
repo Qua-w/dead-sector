@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="Dead Sector" />
   <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css?v=8.4.2" />
+  <link rel="stylesheet" href="style.css?v=8.5.0" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js?v=8.4.2" defer></script>
+  <script src="game.js?v=8.5.0" defer></script>
 </head>
 <body>
   <div id="app">
@@ -54,7 +54,7 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.4.2</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.5.0</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
@@ -89,6 +89,25 @@
               <div id="colorPicker" class="color-picker" aria-label="Choose accent color"></div>
             </div>
 
+            <div class="mode-map-row">
+              <div class="mm-field">
+                <label class="mm-label" for="lobbyModeSelect">MODE</label>
+                <select id="lobbyModeSelect" class="mode-select">
+                  <option value="survival">Survival</option>
+                  <option value="horde">Turbo Horde</option>
+                  <option value="bossrush">Boss Rush</option>
+                </select>
+              </div>
+              <div class="mm-field">
+                <label class="mm-label" for="lobbyMapSelect">ARENA</label>
+                <select id="lobbyMapSelect" class="mode-select">
+                  <option value="sector7">Sector 7</option>
+                  <option value="biolab">Bio-Lab 04</option>
+                  <option value="outpost">Red Outpost</option>
+                </select>
+              </div>
+            </div>
+
             <div class="action-stack">
               <button id="playSoloBtn" class="btn btn-primary btn-lg" type="button">
                 <span class="btn-dot"></span>
@@ -102,7 +121,8 @@
             <div class="join-divider"><span>OR JOIN WITH CODE / LINK</span></div>
             <div class="join-row">
               <input id="joinCodeInput" type="text" maxlength="5" placeholder="ZMB4X" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-              <button id="joinRoomBtn" class="btn btn-amber" type="button">JOIN SQUAD</button>
+              <button id="joinRoomBtn" class="btn btn-amber" type="button">JOIN</button>
+              <button id="joinSpectateBtn" class="btn btn-cyan" type="button">SPECTATE</button>
             </div>
             <p id="lobbyError" class="form-error" role="alert"></p>
           </section>
@@ -148,9 +168,28 @@
               <span id="inviteUrlPreview" class="invite-url"></span>
             </div>
 
+            <div class="mode-map-row stage-mm-row">
+              <div class="mm-field">
+                <label class="mm-label" for="stageModeSelect">MODE</label>
+                <select id="stageModeSelect" class="mode-select">
+                  <option value="survival">Survival</option>
+                  <option value="horde">Turbo Horde</option>
+                  <option value="bossrush">Boss Rush</option>
+                </select>
+              </div>
+              <div class="mm-field">
+                <label class="mm-label" for="stageMapSelect">ARENA</label>
+                <select id="stageMapSelect" class="mode-select">
+                  <option value="sector7">Sector 7</option>
+                  <option value="biolab">Bio-Lab 04</option>
+                  <option value="outpost">Red Outpost</option>
+                </select>
+              </div>
+            </div>
             <div class="staging-actions">
               <button id="leaveRoomBtn" class="btn btn-ghost" type="button">LEAVE</button>
-              <button id="startMatchBtn" class="btn btn-primary btn-lg" type="button">DEPLOY SQUAD</button>
+              <button id="hostStartSpecBtn" class="btn btn-cyan" type="button">SPECTATE</button>
+              <button id="startMatchBtn" class="btn btn-primary btn-lg" type="button">DEPLOY</button>
             </div>
             <p id="stagingHint" class="staging-hint">Waiting for host to start...</p>
           </section>
@@ -329,6 +368,15 @@
       </div>
     </div>
 
+    <!-- ======================== SPECTATOR HUD BAR ======================== -->
+    <div id="specHudBar" class="spec-hud-bar hidden" aria-label="Spectator Controls">
+      <button id="specPrevBtn" class="btn btn-ghost btn-xs" type="button">◀ PREV</button>
+      <div id="specTargetLabel" class="spec-target-pill">SPECTATING</div>
+      <button id="specNextBtn" class="btn btn-ghost btn-xs" type="button">NEXT ▶</button>
+      <button id="specFreeCamBtn" class="btn btn-ghost btn-xs" type="button">FREE CAM</button>
+      <button id="specDropInBtn" class="btn btn-primary btn-xs" type="button">DROP IN</button>
+    </div>
+
     <!-- ======================== LEVEL-UP DRAFT MODAL ======================== -->
     <div id="levelUpOverlay" class="screen-overlay hidden">
       <div class="modal-backdrop"></div>
@@ -380,7 +428,7 @@
       <div class="card compact-modal settings-modal">
         <div class="settings-head">
           <h2>SETTINGS</h2>
-          <button id="settingsVersionTap" class="version-badge version-tap-btn" type="button" title="Version">v8.4.2</button>
+          <button id="settingsVersionTap" class="version-badge version-tap-btn" type="button" title="Version">v8.5.0</button>
         </div>
 
         <div class="settings-list">

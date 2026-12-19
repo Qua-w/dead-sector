@@ -299,24 +299,86 @@
   const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
   // Symmetrical Urban Arena Barricades (generous kiting lanes)
-  const BARRICADES = [
-    // Inner diagonal bunker pairs (leaving wide open central crossroads)
-    { x: 640, y: 420, w: 150, h: 36, kind: 'jersey' },
-    { x: 1410, y: 420, w: 150, h: 36, kind: 'jersey' },
-    { x: 640, y: 944, w: 150, h: 36, kind: 'jersey' },
-    { x: 1410, y: 944, w: 150, h: 36, kind: 'jersey' },
-    // Mid vertical flank cover
-    { x: 350, y: 600, w: 40, h: 200, kind: 'container' },
-    { x: 1810, y: 600, w: 40, h: 200, kind: 'container' },
-    // Outer north/south cover
-    { x: 1020, y: 210, w: 160, h: 36, kind: 'sandbag' },
-    { x: 1020, y: 1154, w: 160, h: 36, kind: 'sandbag' },
-    // Corner dumpsters / crates
-    { x: 260, y: 250, w: 110, h: 52, kind: 'crate' },
-    { x: 1830, y: 250, w: 110, h: 52, kind: 'crate' },
-    { x: 260, y: 1098, w: 110, h: 52, kind: 'crate' },
-    { x: 1830, y: 1098, w: 110, h: 52, kind: 'crate' },
-  ];
+  const GAME_MODES = {
+    survival: { id: 'survival', name: 'Survival', countMult: 1.0, speedMult: 1.0, spawnDelayMult: 1.0, xpMult: 1.0, breakDur: 2.6, bossEvery: 5 },
+    horde:    { id: 'horde',    name: 'Turbo Horde', countMult: 1.6, speedMult: 1.22, spawnDelayMult: 0.72, xpMult: 1.35, breakDur: 1.6, bossEvery: 5 },
+    bossrush: { id: 'bossrush', name: 'Boss Rush', countMult: 0.5, speedMult: 1.08, spawnDelayMult: 0.9, xpMult: 1.5, breakDur: 2.8, bossEvery: 1 },
+  };
+
+  const MAPS = {
+    sector7: {
+      id: 'sector7',
+      name: 'Sector 7',
+      voidBg: '#090b0f',
+      floorBg: '#12141a',
+      usePattern: true,
+      line1: 'rgba(255, 198, 72, 0.20)',
+      line2: 'rgba(226, 232, 240, 0.10)',
+      ring: 'rgba(0, 240, 255, 0.10)',
+      barricades: [
+        { x: 640, y: 420, w: 150, h: 36, kind: 'jersey' },
+        { x: 1410, y: 420, w: 150, h: 36, kind: 'jersey' },
+        { x: 640, y: 944, w: 150, h: 36, kind: 'jersey' },
+        { x: 1410, y: 944, w: 150, h: 36, kind: 'jersey' },
+        { x: 350, y: 600, w: 40, h: 200, kind: 'container' },
+        { x: 1810, y: 600, w: 40, h: 200, kind: 'container' },
+        { x: 1020, y: 210, w: 160, h: 36, kind: 'sandbag' },
+        { x: 1020, y: 1154, w: 160, h: 36, kind: 'sandbag' },
+        { x: 260, y: 250, w: 110, h: 52, kind: 'crate' },
+        { x: 1830, y: 250, w: 110, h: 52, kind: 'crate' },
+        { x: 260, y: 1098, w: 110, h: 52, kind: 'crate' },
+        { x: 1830, y: 1098, w: 110, h: 52, kind: 'crate' },
+      ],
+    },
+    biolab: {
+      id: 'biolab',
+      name: 'Bio-Lab 04',
+      voidBg: '#061114',
+      floorBg: '#0c1c22',
+      usePattern: false,
+      line1: 'rgba(34, 211, 238, 0.22)',
+      line2: 'rgba(45, 212, 191, 0.14)',
+      ring: 'rgba(45, 212, 191, 0.18)',
+      barricades: [
+        { x: 740, y: 360, w: 68, h: 68, kind: 'lab' },
+        { x: 1392, y: 360, w: 68, h: 68, kind: 'lab' },
+        { x: 740, y: 972, w: 68, h: 68, kind: 'lab' },
+        { x: 1392, y: 972, w: 68, h: 68, kind: 'lab' },
+        { x: 460, y: 636, w: 140, h: 42, kind: 'lab' },
+        { x: 1600, y: 636, w: 140, h: 42, kind: 'lab' },
+        { x: 1030, y: 180, w: 140, h: 40, kind: 'jersey' },
+        { x: 1030, y: 1180, w: 140, h: 40, kind: 'jersey' },
+      ],
+    },
+    outpost: {
+      id: 'outpost',
+      name: 'Red Outpost',
+      voidBg: '#140c08',
+      floorBg: '#231710',
+      usePattern: false,
+      line1: 'rgba(251, 146, 60, 0.20)',
+      line2: 'rgba(245, 158, 11, 0.12)',
+      ring: 'rgba(251, 146, 60, 0.16)',
+      barricades: [
+        { x: 560, y: 500, w: 50, h: 170, kind: 'container' },
+        { x: 1590, y: 730, w: 50, h: 170, kind: 'container' },
+        { x: 860, y: 290, w: 170, h: 44, kind: 'sandbag' },
+        { x: 1170, y: 1066, w: 170, h: 44, kind: 'sandbag' },
+        { x: 290, y: 310, w: 130, h: 52, kind: 'crate' },
+        { x: 1780, y: 310, w: 130, h: 52, kind: 'crate' },
+        { x: 290, y: 1038, w: 130, h: 52, kind: 'crate' },
+        { x: 1780, y: 1038, w: 130, h: 52, kind: 'crate' },
+      ],
+    },
+  };
+
+  let BARRICADES = MAPS.sector7.barricades;
+
+  function applyMapById(mapId) {
+    const m = MAPS[mapId] || MAPS.sector7;
+    game.mapId = m.id;
+    BARRICADES = m.barricades;
+  }
 
   // Streetlamps casting subtle glow pools
   const STREETLAMPS = [
@@ -474,7 +536,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.4.2';
+  const GAME_VERSION = 'v8.5.0';
   // Optional: drop an MP3 into the folder and set 'music.mp3' here to replace built-in synth music
   const CUSTOM_MUSIC_URL = '';
   const STORAGE_KEY = 'deadsector_save_v1';
@@ -896,7 +958,19 @@
     playSoloBtn: el('playSoloBtn'),
     createRoomBtn: el('createRoomBtn'),
     joinCodeInput: el('joinCodeInput'),
+    lobbyModeSelect: el('lobbyModeSelect'),
+    lobbyMapSelect: el('lobbyMapSelect'),
+    stageModeSelect: el('stageModeSelect'),
+    stageMapSelect: el('stageMapSelect'),
     joinRoomBtn: el('joinRoomBtn'),
+    joinSpectateBtn: el('joinSpectateBtn'),
+    hostStartSpecBtn: el('hostStartSpecBtn'),
+    specHudBar: el('specHudBar'),
+    specPrevBtn: el('specPrevBtn'),
+    specTargetLabel: el('specTargetLabel'),
+    specNextBtn: el('specNextBtn'),
+    specFreeCamBtn: el('specFreeCamBtn'),
+    specDropInBtn: el('specDropInBtn'),
     lobbyError: el('lobbyError'),
     menuBestWave: el('menuBestWave'),
 
@@ -1673,6 +1747,12 @@
     sfx.unlock();
     music.unlock();
     if (input.isGamepad) setGamepadMode(false);
+    if (game.phase === 'playing' && isLocalSpectating() && game.specFreeCam) {
+      game.specDragActive = true;
+      game.specDragX = e.clientX;
+      game.specDragY = e.clientY;
+      return;
+    }
     if (game.phase !== 'playing') return;
 
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
@@ -1714,6 +1794,15 @@
   }
 
   function handleWindowPointerMove(e) {
+    if (game.specDragActive && game.phase === 'playing' && isLocalSpectating() && game.specFreeCam) {
+      const dx = (e.clientX - game.specDragX) / (camZoom || 1);
+      const dy = (e.clientY - game.specDragY) / (camZoom || 1);
+      game.specCamX = clamp(game.specCamX - dx, 80, WORLD_W - 80);
+      game.specCamY = clamp(game.specCamY - dy, 80, WORLD_H - 80);
+      game.specDragX = e.clientX;
+      game.specDragY = e.clientY;
+      return;
+    }
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
       if (input.leftStick.active && e.pointerId === input.leftStick.pointerId) {
         const s = input.leftStick;
@@ -1750,6 +1839,7 @@
   }
 
   function handleWindowPointerUp(e) {
+    if (game.specDragActive) game.specDragActive = false;
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
       if (input.leftStick.active && e.pointerId === input.leftStick.pointerId) {
         input.leftStick.active = false;
@@ -1975,6 +2065,16 @@
     elapsed: 0,
     godMode: false,
     devUnlocked: false,
+    gameMode: 'survival',
+    mapId: 'sector7',
+    pendingJoinSpec: false,
+    specTargetId: null,
+    specFreeCam: false,
+    specCamX: WORLD_W * 0.5,
+    specCamY: WORLD_H * 0.5,
+    specDragActive: false,
+    specDragX: 0,
+    specDragY: 0,
 
     // Draft
     draftActive: false,
@@ -1996,7 +2096,7 @@
     hurtFlash: 0,
   };
 
-  function createPlayerObj(id, name, colorIdx, x, y) {
+  function createPlayerObj(id, name, colorIdx, x, y, isSpectator = false) {
     const col = PLAYER_COLORS[colorIdx % PLAYER_COLORS.length];
     const p = {
       id,
@@ -2011,7 +2111,8 @@
       radius: 16,
       hp: 100,
       maxHp: 100,
-      state: 'alive',        // 'alive' | 'downed' | 'dead'
+      state: isSpectator ? 'dead' : 'alive',        // 'alive' | 'downed' | 'dead'
+      isSpectator: !!isSpectator,
       downedTimer: 0,
       reviveProg: 0,
       invuln: 0,
@@ -2048,6 +2149,82 @@
 
   function getLocalPlayer() {
     return game.playerMap[game.localId] || null;
+  }
+  function getActiveSurvivors() { return game.players.filter((p) => !p.isSpectator); }
+  function getLivingSurvivors() { return game.players.filter((p) => !p.isSpectator && p.state === 'alive'); }
+  function isLocalSpectating() {
+    const lp = getLocalPlayer();
+    return !!(lp && lp.isSpectator);
+  }
+  function getSpectateTarget() {
+    const list = getActiveSurvivors();
+    if (!list.length) return null;
+    if (game.specTargetId) {
+      const exact = list.find((p) => p.id === game.specTargetId);
+      if (exact && exact.state === 'alive') return exact;
+    }
+    const alive = list.find((p) => p.state === 'alive') || list[0];
+    if (alive) game.specTargetId = alive.id;
+    return alive;
+  }
+  function cycleSpectateTarget(dir) {
+    const list = getActiveSurvivors();
+    if (!list.length) return;
+    game.specFreeCam = false;
+    let idx = list.findIndex((p) => p.id === game.specTargetId);
+    if (idx < 0) idx = 0;
+    else idx = (idx + dir + list.length) % list.length;
+    game.specTargetId = list[idx].id;
+    updateSpectatorUI();
+  }
+  function getDevTargetPlayer() {
+    const lp = getLocalPlayer();
+    if (lp && !lp.isSpectator) return lp;
+    return getSpectateTarget() || getLivingSurvivors()[0] || null;
+  }
+  function updateSpectatorUI() {
+    const spec = isLocalSpectating() && game.phase === 'playing';
+    document.body.classList.toggle('is-spectating', spec);
+    if (dom.specHudBar) dom.specHudBar.classList.toggle('hidden', !spec);
+    if (!spec) return;
+    if (dom.specFreeCamBtn) dom.specFreeCamBtn.classList.toggle('active', game.specFreeCam);
+    if (dom.specTargetLabel) {
+      if (game.specFreeCam) {
+        dom.specTargetLabel.textContent = 'FREE CAM';
+      } else {
+        const t = getSpectateTarget();
+        if (t) {
+          const w = WEAPON_BY_ID[t.weaponId];
+          dom.specTargetLabel.textContent = `${t.name} · ${Math.round(t.hp)}/${Math.round(t.maxHp)} · ${w ? w.short : 'GUN'}`;
+        } else {
+          dom.specTargetLabel.textContent = 'NO SURVIVORS';
+        }
+      }
+    }
+  }
+  function hostDropInSpectator(peerId) {
+    const p = game.playerMap[peerId];
+    if (!p || !p.isSpectator) return;
+    const anchor = getLivingSurvivors()[0];
+    p.isSpectator = false;
+    p.state = 'alive';
+    p.hp = p.maxHp;
+    p.invuln = 2.5;
+    p.x = anchor ? clamp(anchor.x + rand(-65, 65), 120, WORLD_W - 120) : WORLD_W * 0.5;
+    p.y = anchor ? clamp(anchor.y + rand(-65, 65), 120, WORLD_H - 120) : WORLD_H * 0.5;
+    resolveWorldBounds(p, p.radius);
+    const m = net.roster.find((r) => r.id === peerId);
+    if (m) m.isSpectator = false;
+    shockRings.push({ x: p.x, y: p.y, r: 10, maxR: 110, color: p.color, life: 0.45, maxLife: 0.45 });
+    showToast(`${p.name} dropped into the fight!`, 'ok');
+    if (peerId === game.localId) {
+      game.specFreeCam = false;
+      updateSpectatorUI();
+      updateHUD();
+    }
+    if (game.mode === 'host') {
+      broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+    }
   }
 
   // ==================== 12. PEERJS NETWORKING ====================
@@ -2112,6 +2289,15 @@
   }
 
   function renderStagingRoster() {
+    if (dom.stageModeSelect) {
+      dom.stageModeSelect.value = game.gameMode;
+      dom.stageModeSelect.disabled = !net.isHost;
+    }
+    if (dom.stageMapSelect) {
+      dom.stageMapSelect.value = game.mapId;
+      dom.stageMapSelect.disabled = !net.isHost;
+    }
+    if (dom.hostStartSpecBtn) dom.hostStartSpecBtn.classList.toggle('hidden', !net.isHost);
     dom.squadCountBadge.textContent = `${net.roster.length} / ${MAX_PLAYERS}`;
     dom.squadSlots.innerHTML = '';
     for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -2123,7 +2309,7 @@
         div.innerHTML = `
           <span class="slot-dot" style="background:${col};box-shadow:0 0 8px ${col}"></span>
           <span class="slot-name">${escapeHtml(m.name)}${m.id === game.localId ? ' (You)' : ''}</span>
-          <span class="slot-tag ${m.isHost ? 'host' : ''}">${m.isHost ? 'HOST' : 'READY'}</span>
+          <span class="slot-tag ${m.isSpectator ? 'spec' : (m.isHost ? 'host' : '')}">${m.isSpectator ? 'SPEC' : (m.isHost ? 'HOST' : 'READY')}</span>
         `;
       } else {
         div.className = 'squad-slot empty';
@@ -2222,7 +2408,8 @@
     });
   }
 
-  async function clientJoinRoom(rawCode) {
+  async function clientJoinRoom(rawCode, asSpectator = false) {
+    game.pendingJoinSpec = !!asSpectator;
     const code = sanitizeCode(rawCode);
     dom.lobbyError.textContent = '';
     if (code.length !== 5) {
@@ -2256,6 +2443,7 @@
           t: 'hello',
           name: sanitizeName(dom.callsignInput.value),
           colorIdx: saveData.colorIdx,
+          isSpectator: !!game.pendingJoinSpec,
         });
       });
 
@@ -2300,23 +2488,22 @@
     if (msg.t === 'hello') {
       if (net.roster.some((r) => r.id === conn.peer)) return;
       const col = pickUniqueColor(clamp(msg.colorIdx | 0, 0, PLAYER_COLORS.length - 1));
-      const member = { id: conn.peer, name: sanitizeName(msg.name), colorIdx: col, isHost: false };
+      const member = { id: conn.peer, name: sanitizeName(msg.name), colorIdx: col, isHost: false, isSpectator: !!msg.isSpectator };
       net.roster.push(member);
-      showToast(`${member.name} joined the squad!`);
+      showToast(`${member.name} joined${member.isSpectator ? ' as spectator' : ' the squad'}!`);
       sfx.play('click');
 
       if (game.phase === 'playing') {
-        // Allow seamless mid-match drop-in spawn near host!
-        const hp = getLocalPlayer();
-        const sx = hp ? clamp(hp.x + rand(-60, 60), 120, WORLD_W - 120) : WORLD_W / 2;
-        const sy = hp ? clamp(hp.y + rand(-60, 60), 120, WORLD_H - 120) : WORLD_H / 2;
-        const np = createPlayerObj(member.id, member.name, member.colorIdx, sx, sy);
+        const anchor = getLivingSurvivors()[0];
+        const sx = anchor ? clamp(anchor.x + rand(-60, 60), 120, WORLD_W - 120) : WORLD_W / 2;
+        const sy = anchor ? clamp(anchor.y + rand(-60, 60), 120, WORLD_H - 120) : WORLD_H / 2;
+        const np = createPlayerObj(member.id, member.name, member.colorIdx, sx, sy, !!member.isSpectator);
         resolveWorldBounds(np, np.radius);
         game.players.push(np);
         game.playerMap[member.id] = np;
-        conn.send({ t: 'start', roster: net.roster, wave: game.wave });
+        conn.send({ t: 'start', roster: net.roster, wave: game.wave, gameMode: game.gameMode, mapId: game.mapId });
       } else {
-        broadcast({ t: 'roster', roster: net.roster });
+        broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
         renderStagingRoster();
       }
     } else if (msg.t === 'in') {
@@ -2338,6 +2525,8 @@
       hostSwapWeaponForPlayer(conn.peer, msg.slot);
     } else if (msg.t === 'drop_wep') {
       hostDropWeaponForPlayer(conn.peer);
+    } else if (msg.t === 'spec_drop_in') {
+      hostDropInSpectator(conn.peer);
     }
   }
 
@@ -2351,10 +2540,14 @@
         break;
       case 'roster':
         net.roster = msg.roster || [];
+        if (msg.gameMode && GAME_MODES[msg.gameMode]) game.gameMode = msg.gameMode;
+        if (msg.mapId && MAPS[msg.mapId]) applyMapById(msg.mapId);
         renderStagingRoster();
         break;
       case 'start':
         if (msg.roster) net.roster = msg.roster;
+        if (msg.gameMode && GAME_MODES[msg.gameMode]) game.gameMode = msg.gameMode;
+        if (msg.mapId && MAPS[msg.mapId]) applyMapById(msg.mapId);
         initMatchFromRoster(false);
         break;
       case 'snap':
@@ -2411,7 +2604,7 @@
 
     roster.forEach((m, i) => {
       const off = offsets[i % offsets.length];
-      const p = createPlayerObj(m.id, m.name, m.colorIdx, cx + off[0], cy + off[1]);
+      const p = createPlayerObj(m.id, m.name, m.colorIdx, cx + off[0], cy + off[1], !!m.isSpectator);
       resolveWorldBounds(p, p.radius);
       game.players.push(p);
       game.playerMap[p.id] = p;
@@ -2460,7 +2653,13 @@
       dom.hudRoomCode.textContent = net.roomCode;
     }
 
+    applyMapById(game.mapId);
+    game.specFreeCam = false;
+    game.specTargetId = null;
+    game.specCamX = WORLD_W * 0.5;
+    game.specCamY = WORLD_H * 0.5;
     game.phase = 'playing';
+    updateSpectatorUI();
     if (isHostOrSolo) startWave(1);
     else showWaveBanner(1, 'SQUAD DEPLOYED');
     updateHUD();
@@ -2496,6 +2695,8 @@
     dom.disconnectOverlay.classList.add('hidden');
     dom.cratePrompt.classList.add('hidden');
     if (dom.touchEquipBtn) dom.touchEquipBtn.classList.add('hidden');
+    document.body.classList.remove('is-spectating');
+    if (dom.specHudBar) dom.specHudBar.classList.add('hidden');
     dom.lobbyOverlay.classList.remove('hidden');
     dom.stagingView.classList.add('hidden');
     dom.menuView.classList.remove('hidden');
@@ -2525,15 +2726,16 @@
 
   function startWave(w) {
     game.wave = w;
-    const pCount = Math.max(1, game.players.length);
-    const isBoss = w % 5 === 0;
-    game.waveToSpawn = Math.round((8 + w * 4.5) * (1 + (pCount - 1) * 0.55));
-    game.waveSpawnTimer = 0.5;
+    const gm = GAME_MODES[game.gameMode] || GAME_MODES.survival;
+    const pCount = Math.max(1, getActiveSurvivors().length);
+    const isBoss = (w % gm.bossEvery === 0);
+    game.waveToSpawn = Math.max(2, Math.round((8 + w * 4.5) * (1 + (pCount - 1) * 0.55) * gm.countMult));
+    game.waveSpawnTimer = 0.5 * gm.spawnDelayMult;
     game.waveClearTimer = 0;
 
-    // Revive any eliminated teammates at start of a fresh wave!
+    // Revive any eliminated non-spectator teammates at start of a fresh wave!
     for (const p of game.players) {
-      if (p.state === 'dead') {
+      if (!p.isSpectator && p.state === 'dead') {
         p.state = 'alive';
         p.hp = Math.round(p.maxHp * 0.4);
         p.invuln = 2.5;
@@ -2541,16 +2743,18 @@
       }
     }
 
-    // Spawn bonus weapon crate on wave 2, 3, 4... (and every boss wave)
-    if (w >= 2 && (w % 2 === 0 || isBoss) && game.crates.length < 3) {
+    // Spawn bonus weapon crate on wave 2+, every boss wave, or Boss Rush waves
+    if ((w >= 2 && (w % 2 === 0 || isBoss) || game.gameMode === 'bossrush') && game.crates.length < 4) {
       spawnWeaponCrate(w);
     }
 
     if (isBoss) {
-      spawnZombie(4, w); // Alpha Brute boss!
-      showWaveBanner(w, 'ALPHA BRUTE DETECTED');
+      const bossCount = game.gameMode === 'bossrush' && w >= 4 ? 2 : 1;
+      for (let bi = 0; bi < bossCount; bi++) spawnZombie(4, w); // Alpha Brute boss!
+      showWaveBanner(w, game.gameMode === 'bossrush' ? 'BOSS RUSH' : 'ALPHA BRUTE DETECTED');
     } else {
-      showWaveBanner(w, w === 1 ? 'HOLD THE SECTOR' : 'INCOMING HORDE');
+      const sub = game.gameMode === 'horde' ? 'TURBO HORDE' : (w === 1 ? 'HOLD THE SECTOR' : 'INCOMING HORDE');
+      showWaveBanner(w, sub);
     }
     sfx.play('wave');
     if (game.mode === 'host') {
@@ -2609,7 +2813,7 @@
       if (!tooClose) break;
     }
 
-    const scaleHp = 1 + (wave - 1) * 0.18 + Math.max(0, game.players.length - 1) * 0.22;
+    const scaleHp = 1 + (wave - 1) * 0.18 + Math.max(0, getActiveSurvivors().length - 1) * 0.22;
     const maxHp = Math.round(t.hp * scaleHp);
     game.zombies.push({
       id: nextEntId++,
@@ -2619,7 +2823,7 @@
       hp: maxHp,
       maxHp,
       radius: t.radius,
-      speed: t.speed * (1 + Math.min(0.45, (wave - 1) * 0.03)),
+      speed: t.speed * (1 + Math.min(0.45, (wave - 1) * 0.03)) * (GAME_MODES[game.gameMode] || GAME_MODES.survival).speedMult,
       dmg: Math.round(t.dmg * (1 + (wave - 1) * 0.07)),
       xp: t.xp,
       kbRes: t.kbRes,
@@ -3366,7 +3570,10 @@
 
   function damagePlayer(p, amount) {
     if (p.state !== 'alive' || p.invuln > 0) return;
-    if (game.godMode && p.id === game.localId) return;
+    if (game.godMode) {
+      const gt = getDevTargetPlayer();
+      if (gt && p.id === gt.id) return;
+    }
     const armorRank = (p.upgrades && p.upgrades.armor) || 0;
     const dmgMult = Math.max(0.4, 1 - armorRank * 0.12);
     const effDmg = Math.max(1, Math.round(amount * dmgMult));
@@ -3383,7 +3590,7 @@
     }
 
     if (p.hp <= 0) {
-      if (game.players.length === 1) {
+      if (getActiveSurvivors().length <= 1) {
         triggerGameOver();
       } else {
         p.state = 'downed';
@@ -3397,7 +3604,8 @@
   }
 
   function checkSquadWipe() {
-    if (game.players.length > 0 && game.players.every((p) => p.state !== 'alive')) {
+    const surv = getActiveSurvivors();
+    if (surv.length > 0 && surv.every((p) => p.state !== 'alive')) {
       triggerGameOver();
     }
   }
@@ -3904,7 +4112,7 @@
         if (minD < nearest.radius + 14) {
           g.active = false;
           const xpMult = 1 + bestMagRank * 0.12;
-          game.xp += Math.round(g.val * xpMult);
+          game.xp += Math.round(g.val * xpMult * (GAME_MODES[game.gameMode] || GAME_MODES.survival).xpMult);
           sfx.play('xp');
           if (game.mode === 'host') game.pendingEvents.push({ k: 'sfx', s: 'xp' });
           if (!game.draftActive && game.xp >= game.xpToNext) {
@@ -4018,6 +4226,7 @@
       p.lockedId, p.flash > 0 ? 1 : 0, p.upgrades.sawblade || 0, +p.sawAngle.toFixed(2),
       p.muzzleFlash > 0 ? 1 : 0, p.kills, p.upgrades,
       p.activeSlot || 0, p.weaponSlots ? p.weaponSlots.map((s) => s ? [s.weaponId, s.rarityIdx, s.ammo] : null) : null,
+      p.isSpectator ? 1 : 0,
     ]);
     const zombies = game.zombies.map((z) => [
       z.id, z.typeIdx, Math.round(z.x), Math.round(z.y), Math.round(z.hp), Math.round(z.maxHp),
@@ -4051,6 +4260,8 @@
       lvl: game.level,
       kl: game.totalKills,
       ts: game.timeScale,
+      gm: game.gameMode,
+      mp: game.mapId,
       dtLeft: +game.draftTimer.toFixed(1),
       p: players,
       z: zombies,
@@ -4071,6 +4282,9 @@
     game.level = s.lvl;
     game.totalKills = s.kl;
     game.timeScale = s.ts;
+    if (s.gm && GAME_MODES[s.gm]) game.gameMode = s.gm;
+    if (s.mp && MAPS[s.mp] && s.mp !== game.mapId) applyMapById(s.mp);
+    updateSpectatorUI();
     game.draftTimer = s.dtLeft;
 
     // Sync players
@@ -4091,6 +4305,7 @@
       p.hp = arr[4]; p.maxHp = arr[5];
       p.state = arr[6] === 0 ? 'alive' : arr[6] === 1 ? 'downed' : 'dead';
       p.downedTimer = arr[7]; p.reviveProg = arr[8];
+      p.isSpectator = !!arr[26];
       p.ammo = arr[9]; p.mag = arr[10];
       p.reloading = arr[11] > 0;
       p.reloadTimer = (1 - arr[11]) * 1;
@@ -4294,17 +4509,18 @@
 
   // ==================== 19. RENDERER ====================
   function drawArena(time) {
+    const mapDef = MAPS[game.mapId] || MAPS.sector7;
     // Dark void outside boundary
-    ctx.fillStyle = '#090b0f';
+    ctx.fillStyle = mapDef.voidBg;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Asphalt tiled base
+    // Arena floor base
     ctx.save();
-    ctx.fillStyle = asphaltPattern || '#12141a';
+    ctx.fillStyle = (mapDef.usePattern && asphaltPattern) ? asphaltPattern : mapDef.floorBg;
     ctx.fillRect(WALL_PAD, WALL_PAD, WORLD_W - WALL_PAD * 2, WORLD_H - WALL_PAD * 2);
 
-    // Street lane markings (crisp urban tactical layout)
-    ctx.strokeStyle = 'rgba(255, 198, 72, 0.20)';
+    // Tactical lane markings
+    ctx.strokeStyle = mapDef.line1;
     ctx.lineWidth = 4;
     ctx.setLineDash([34, 28]);
     ctx.beginPath();
@@ -4312,15 +4528,15 @@
     ctx.lineTo(WORLD_W - WALL_PAD, WORLD_H * 0.5);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.10)';
+    ctx.strokeStyle = mapDef.line2;
     ctx.beginPath();
     ctx.moveTo(WORLD_W * 0.5, WALL_PAD);
     ctx.lineTo(WORLD_W * 0.5, WORLD_H - WALL_PAD);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Center helipad/sector ring decal
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.10)';
+    // Center sector ring decal
+    ctx.strokeStyle = mapDef.ring;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(WORLD_W * 0.5, WORLD_H * 0.5, 128, 0, Math.PI * 2);
@@ -4671,7 +4887,7 @@
     }
 
     for (const p of game.players) {
-      if (p.state === 'dead') continue;
+      if (p.isSpectator || p.state === 'dead') continue;
 
       // Local Smart-Aim cone underneath
       if (p.id === game.localId) drawSmartAimConeAndReticle(p);
@@ -5270,7 +5486,16 @@
     if (!focus || focus.state === 'dead') {
       focus = game.players.find((p) => p.state === 'alive') || focus;
     }
-    if (focus) {
+    if (isLocalSpectating() && game.specFreeCam) {
+      cam.x = lerp(cam.x, game.specCamX, 0.22);
+      cam.y = lerp(cam.y, game.specCamY, 0.22);
+    } else if (isLocalSpectating()) {
+      const st = getSpectateTarget();
+      if (st) {
+        cam.x = lerp(cam.x, st.x, 0.14);
+        cam.y = lerp(cam.y, st.y, 0.14);
+      }
+    } else if (focus) {
       const look = focus.state === 'alive' ? 42 : 0;
       const targetX = focus.x + Math.cos(focus.aimAngle) * look;
       const targetY = focus.y + Math.sin(focus.aimAngle) * look;
@@ -5449,6 +5674,21 @@
 
     pollGamepad(rawDt);
 
+    if (game.phase === 'playing' && isLocalSpectating()) {
+      updateSpectatorUI();
+      if (game.specFreeCam) {
+        let fx = 0, fy = 0;
+        if (input.keys.has('KeyA') || input.keys.has('ArrowLeft')) fx -= 1;
+        if (input.keys.has('KeyD') || input.keys.has('ArrowRight')) fx += 1;
+        if (input.keys.has('KeyW') || input.keys.has('ArrowUp')) fy -= 1;
+        if (input.keys.has('KeyS') || input.keys.has('ArrowDown')) fy += 1;
+        if (fx || fy) {
+          const fl = Math.hypot(fx, fy) || 1;
+          game.specCamX = clamp(game.specCamX + (fx / fl) * 520 * dt, 80, WORLD_W - 80);
+          game.specCamY = clamp(game.specCamY + (fy / fl) * 520 * dt, 80, WORLD_H - 80);
+        }
+      }
+    }
     if (game.phase === 'playing') {
       if (game.mode === 'client') {
         updateClientInterpolation(rawDt);
@@ -5609,9 +5849,71 @@
 
   dom.startMatchBtn.addEventListener('click', () => {
     if (!net.isHost) return;
-    sfx.unlock(); sfx.play('click');
-    broadcast({ t: 'start', roster: net.roster });
+    const hm = net.roster.find((r) => r.isHost);
+    if (hm) hm.isSpectator = false;
+    sfx.unlock(); music.unlock(); sfx.play('click');
+    broadcast({ t: 'start', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
     initMatchFromRoster(true);
+  });
+
+  if (dom.hostStartSpecBtn) dom.hostStartSpecBtn.addEventListener('click', () => {
+    if (!net.isHost) return;
+    const others = net.roster.filter((r) => !r.isHost && !r.isSpectator);
+    if (!others.length) {
+      showToast('Need at least 1 other player to spectate', 'warn');
+      return;
+    }
+    const hm = net.roster.find((r) => r.isHost);
+    if (hm) hm.isSpectator = true;
+    sfx.unlock(); music.unlock(); sfx.play('click');
+    broadcast({ t: 'start', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+    initMatchFromRoster(true);
+  });
+
+  if (dom.joinSpectateBtn) dom.joinSpectateBtn.addEventListener('click', () => {
+    sfx.unlock(); music.unlock(); sfx.play('click');
+    clientJoinRoom(dom.joinCodeInput.value, true);
+  });
+
+  if (dom.lobbyModeSelect) dom.lobbyModeSelect.addEventListener('change', () => {
+    game.gameMode = dom.lobbyModeSelect.value;
+    if (dom.stageModeSelect) dom.stageModeSelect.value = game.gameMode;
+  });
+  if (dom.lobbyMapSelect) dom.lobbyMapSelect.addEventListener('change', () => {
+    applyMapById(dom.lobbyMapSelect.value);
+    if (dom.stageMapSelect) dom.stageMapSelect.value = game.mapId;
+  });
+  if (dom.stageModeSelect) dom.stageModeSelect.addEventListener('change', () => {
+    if (!net.isHost) return;
+    game.gameMode = dom.stageModeSelect.value;
+    if (dom.lobbyModeSelect) dom.lobbyModeSelect.value = game.gameMode;
+    broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+  });
+  if (dom.stageMapSelect) dom.stageMapSelect.addEventListener('change', () => {
+    if (!net.isHost) return;
+    applyMapById(dom.stageMapSelect.value);
+    if (dom.lobbyMapSelect) dom.lobbyMapSelect.value = game.mapId;
+    broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+  });
+
+  if (dom.specPrevBtn) dom.specPrevBtn.addEventListener('click', () => { sfx.play('click'); cycleSpectateTarget(-1); });
+  if (dom.specNextBtn) dom.specNextBtn.addEventListener('click', () => { sfx.play('click'); cycleSpectateTarget(1); });
+  if (dom.specFreeCamBtn) dom.specFreeCamBtn.addEventListener('click', () => {
+    sfx.play('click');
+    game.specFreeCam = !game.specFreeCam;
+    if (game.specFreeCam) {
+      game.specCamX = cam.x;
+      game.specCamY = cam.y;
+    }
+    updateSpectatorUI();
+  });
+  if (dom.specDropInBtn) dom.specDropInBtn.addEventListener('click', () => {
+    sfx.unlock(); sfx.play('revive');
+    if (game.mode === 'client') {
+      if (net.hostConn && net.hostConn.open) net.hostConn.send({ t: 'spec_drop_in' });
+    } else {
+      hostDropInSpectator(game.localId);
+    }
   });
 
   dom.lobbyMuteBtn.addEventListener('click', () => { sfx.unlock(); sfx.setMuted(!sfx.muted); syncMuteButtons(); });
@@ -5816,8 +6118,8 @@
 
   if (dom.devSpawnCrateBtn) dom.devSpawnCrateBtn.addEventListener('click', () => {
     if (!canUseDev()) return;
-    const lp = getLocalPlayer();
-    if (!lp) { showToast('Start a match first', 'warn'); return; }
+    const lp = getDevTargetPlayer();
+    if (!lp) { showToast('No active player to target', 'warn'); return; }
     const wid = dom.devWeaponSelect.value || 'railgun';
     const rIdx = parseInt(dom.devRaritySelect.value, 10) || 0;
     game.crates.push({
@@ -5851,8 +6153,8 @@
 
   if (dom.devSpawnBossBtn) dom.devSpawnBossBtn.addEventListener('click', () => {
     if (!canUseDev()) return;
-    const lp = getLocalPlayer();
-    if (!lp) { showToast('Start a match first', 'warn'); return; }
+    const lp = getDevTargetPlayer();
+    if (!lp) { showToast('No active player to target', 'warn'); return; }
     const bType = ZOMBIE_TYPES[4];
     const bx = clamp(lp.x + 260, 100, WORLD_W - 100);
     const by = clamp(lp.y, 100, WORLD_H - 100);
@@ -5869,7 +6171,17 @@
 
   if (dom.devFullHealBtn) dom.devFullHealBtn.addEventListener('click', () => {
     if (!canUseDev()) return;
+    if (isLocalSpectating()) {
+      const t = getDevTargetPlayer();
+      if (!t) { showToast('No active player to heal', 'warn'); return; }
+      t.hp = t.maxHp;
+      if (t.state === 'downed') t.state = 'alive';
+      sfx.play('revive');
+      showToast(`Healed ${t.name}`, 'ok');
+      return;
+    }
     for (const p of game.players) {
+      if (p.isSpectator) continue;
       p.hp = p.maxHp;
       if (p.state === 'downed') p.state = 'alive';
     }

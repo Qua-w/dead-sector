@@ -2159,3 +2159,106 @@ body.is-gamepad .gp-focused {
   accent-color: var(--cyan);
   cursor: pointer;
 }
+
+/* ==================== v8.5.0: MODES, MAPS & SPECTATOR ==================== */
+.mode-map-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.stage-mm-row {
+  margin-top: 8px;
+  margin-bottom: 10px;
+}
+.mm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mm-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.mode-select {
+  background: rgba(15, 23, 42, 0.92);
+  color: var(--text);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.mode-select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn-cyan {
+  background: rgba(0, 240, 255, 0.14);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+}
+.btn-cyan:hover {
+  background: rgba(0, 240, 255, 0.24);
+}
+.btn-cyan.hidden { display: none; }
+.spec-hud-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.88);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  max-width: 96vw;
+}
+.spec-hud-bar.hidden { display: none; }
+.spec-target-pill {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  white-space: nowrap;
+}
+#specFreeCamBtn.active {
+  background: rgba(0, 240, 255, 0.22);
+  color: var(--cyan);
+  border-color: rgba(0, 240, 255, 0.65);
+}
+body.is-spectating .touch-zone,
+body.is-spectating .hud-weapons-dock,
+body.is-spectating #touchEquipBtn,
+body.is-spectating #cratePrompt,
+body.is-spectating #downedBanner {
+  display: none !important;
+}
+.join-row {
+  gap: 6px;
+}
+.join-row .btn {
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.slot-tag.spec {
+  background: rgba(0, 240, 255, 0.16);
+  color: var(--cyan);
+  border-color: rgba(0, 240, 255, 0.45);
+}
