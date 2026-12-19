@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="Dead Sector" />
   <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css?v=8.4.0" />
+  <link rel="stylesheet" href="style.css?v=8.4.2" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js?v=8.4.0" defer></script>
+  <script src="game.js?v=8.4.2" defer></script>
 </head>
 <body>
   <div id="app">
@@ -54,11 +54,17 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.4.0</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.4.2</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
           <div class="header-actions">
+            <button id="lobbySettingsBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
             <button id="lobbyMuteBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
               <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M11 5L6 9H2v6h4l5 4V5z"/>
@@ -199,34 +205,10 @@
             <span class="chip-dot"></span>
             <span id="hudRoomCode">-----</span>
           </button>
-          <button id="hudStickModeBtn" class="hud-icon-btn stick-mode-btn" type="button" title="Toggle Right-Stick Mode (AUTO / 2-ZONE)" aria-label="Toggle Right-Stick Mode">AUTO</button>
-          <button id="hudAimToggleBtn" class="hud-icon-btn active" type="button" title="Toggle Smart-Aim Assist" aria-label="Toggle Smart-Aim Assist">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="7"/>
-              <line x1="12" y1="2" x2="12" y2="6"/>
-              <line x1="12" y1="18" x2="12" y2="22"/>
-              <line x1="2" y1="12" x2="6" y2="12"/>
-              <line x1="18" y1="12" x2="22" y2="12"/>
-              <circle cx="12" cy="12" r="2" fill="currentColor"/>
-            </svg>
-          </button>
-          <button id="hudFullscreenBtn" class="hud-icon-btn hidden" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+          <button id="hudSettingsBtn" class="hud-icon-btn" type="button" title="Settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="15 3 21 3 21 9"/>
-              <polyline points="9 21 3 21 3 15"/>
-              <line x1="21" y1="3" x2="14" y2="10"/>
-              <line x1="3" y1="21" x2="10" y2="14"/>
-            </svg>
-          </button>
-          <button id="hudMuteBtn" class="hud-icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
-            <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            </svg>
-            <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
-              <line x1="23" y1="9" x2="17" y2="15"/>
-              <line x1="17" y1="9" x2="23" y2="15"/>
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
           <button id="hudPauseBtn" class="hud-icon-btn" type="button" title="Pause / Menu" aria-label="Pause or Menu">
@@ -374,12 +356,9 @@
             <div><span>KILLS</span><strong id="pauseKills">0</strong></div>
             <div><span>LEVEL</span><strong id="pauseLevel">1</strong></div>
           </div>
-          <div class="pause-setting-row">
-            <span class="pause-setting-label">RIGHT STICK</span>
-            <button id="pauseStickModeBtn" class="btn btn-ghost btn-xs" type="button">AUTO</button>
-          </div>
           <div class="modal-actions">
             <button id="resumeBtn" class="btn btn-primary" type="button">RESUME</button>
+            <button id="pauseSettingsBtn" class="btn btn-ghost" type="button">SETTINGS</button>
             <button id="quitToLobbyBtn" class="btn btn-ghost" type="button">RETURN TO LOBBY</button>
           </div>
         </div>
@@ -390,6 +369,71 @@
           <div id="pauseStatsGrid" class="build-stats-grid"></div>
           <div class="build-section-title">UPGRADES <span id="pauseUpgCount" class="build-count">0</span></div>
           <div id="pauseUpgradesList" class="build-upgrades-list"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ======================== SETTINGS & DEV MODAL ======================== -->
+    <div id="settingsOverlay" class="screen-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="card compact-modal settings-modal">
+        <div class="settings-head">
+          <h2>SETTINGS</h2>
+          <button id="settingsVersionTap" class="version-badge version-tap-btn" type="button" title="Version">v8.4.2</button>
+        </div>
+
+        <div class="settings-list">
+          <div class="pause-setting-row">
+            <span class="pause-setting-label">SMART-AIM ASSIST</span>
+            <button id="hudAimToggleBtn" class="btn btn-ghost btn-xs active" type="button">ON</button>
+          </div>
+          <div class="pause-setting-row">
+            <span class="pause-setting-label">RIGHT STICK (TOUCH)</span>
+            <button id="hudStickModeBtn" class="btn btn-ghost btn-xs" type="button">AUTO</button>
+          </div>
+          <div class="pause-setting-row">
+            <span class="pause-setting-label">SOUND / SFX</span>
+            <button id="hudMuteBtn" class="btn btn-ghost btn-xs" type="button">ON</button>
+          </div>
+          <div class="pause-setting-row">
+            <span class="pause-setting-label">MUSIC</span>
+            <div class="music-ctrl-row">
+              <input id="musicVolSlider" class="vol-slider" type="range" min="0" max="100" value="45" aria-label="Music volume" />
+              <button id="musicMuteBtn" class="btn btn-ghost btn-xs active" type="button">ON</button>
+            </div>
+          </div>
+          <div class="pause-setting-row hidden" id="settingsFullscreenRow">
+            <span class="pause-setting-label">FULLSCREEN</span>
+            <button id="hudFullscreenBtn" class="btn btn-ghost btn-xs" type="button">TOGGLE</button>
+          </div>
+        </div>
+
+        <!-- Hidden Dev Cheat Menu (unlocked by tapping version badge 5x inside Settings) -->
+        <div id="devCheatSection" class="dev-cheat-section hidden">
+          <div class="dev-cheat-title">⚡ DEV TOOLS <span class="dev-scope-note">(Solo / Host)</span></div>
+          <div class="dev-spawn-row">
+            <select id="devWeaponSelect" class="dev-select" aria-label="Weapon to spawn"></select>
+            <select id="devRaritySelect" class="dev-select" aria-label="Rarity to spawn">
+              <option value="0">Common</option>
+              <option value="1">Rare</option>
+              <option value="2">Epic</option>
+              <option value="3" selected>Legendary</option>
+            </select>
+            <button id="devSpawnCrateBtn" class="btn btn-amber btn-xs" type="button">SPAWN</button>
+          </div>
+          <div class="dev-btn-grid">
+            <button id="devLevelUpBtn" class="btn btn-ghost btn-xs" type="button">+1 LEVEL</button>
+            <button id="devNextWaveBtn" class="btn btn-ghost btn-xs" type="button">NEXT WAVE</button>
+            <button id="devSpawnBossBtn" class="btn btn-ghost btn-xs" type="button">SPAWN BOSS</button>
+            <button id="devFullHealBtn" class="btn btn-ghost btn-xs" type="button">FULL HEAL</button>
+            <button id="devGodModeBtn" class="btn btn-ghost btn-xs" type="button">GOD: OFF</button>
+            <button id="devClearZombiesBtn" class="btn btn-ghost btn-xs" type="button">CLEAR FOES</button>
+          </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top:12px;">
+          <button id="closeSettingsBtn" class="btn btn-primary" type="button">DONE</button>
         </div>
       </div>
     </div>

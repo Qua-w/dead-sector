@@ -474,7 +474,9 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.4.0';
+  const GAME_VERSION = 'v8.4.2';
+  // Optional: drop an MP3 into the folder and set 'music.mp3' here to replace built-in synth music
+  const CUSTOM_MUSIC_URL = '';
   const STORAGE_KEY = 'deadsector_save_v1';
   function loadSave() {
     try {
@@ -486,11 +488,13 @@
           if (parsed.smartAim === undefined) parsed.smartAim = true;
           if (typeof parsed.runsPlayed !== 'number') parsed.runsPlayed = 0;
           if (typeof parsed.lifetimeKills !== 'number') parsed.lifetimeKills = 0;
+          if (typeof parsed.musicMuted !== 'boolean') parsed.musicMuted = false;
+          if (typeof parsed.musicVol !== 'number') parsed.musicVol = 0.45;
           return parsed;
         }
       }
     } catch (_) {}
-    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, runsPlayed: 0, lifetimeKills: 0, smartAim: true, stickMode: 'auto' };
+    return { callsign: 'SURVIVOR', colorIdx: 0, muted: false, bestWave: 0, bestKills: 0, runsPlayed: 0, lifetimeKills: 0, musicMuted: false, musicVol: 0.45, smartAim: true, stickMode: 'auto' };
   }
   function persistSave() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
@@ -599,51 +603,76 @@
     }
     play(kind, param = 0) {
       switch (kind) {
-        case 'pistol':
-          if (!this.canPlay('shot', 0.04)) return;
-          this.playNoise(0.09, 1700, 1.0, 0.14, 'highpass');
-          this.playTone('triangle', 260, 68, 0.08, 0.14);
+        case 'pistol': {
+          if (!this.canPlay('pis', 0.04)) return;
+          const j = 0.94 + Math.random() * 0.12;
+          this.playNoise(0.075, 2200 * j, 1.1, 0.15, 'highpass');
+          this.playTone('triangle', 290 * j, 58, 0.09, 0.17);
+          this.playTone('sine', 120 * j, 42, 0.07, 0.14);
           break;
-        case 'smg':
-          if (!this.canPlay('smg', 0.045)) return;
-          this.playNoise(0.055, 2200, 1.4, 0.10, 'bandpass');
-          this.playTone('square', 320, 120, 0.04, 0.05);
+        }
+        case 'smg': {
+          if (!this.canPlay('smg', 0.03)) return;
+          const j = 0.92 + Math.random() * 0.16;
+          this.playNoise(0.048, 2600 * j, 1.6, 0.11, 'bandpass');
+          this.playTone('square', 360 * j, 115, 0.038, 0.06);
+          this.playTone('sine', 165 * j, 62, 0.04, 0.07);
           break;
-        case 'shotgun':
-          if (!this.canPlay('sg', 0.10)) return;
-          this.playNoise(0.22, 650, 0.7, 0.25, 'lowpass');
-          this.playNoise(0.12, 2400, 0.8, 0.14, 'highpass');
-          this.playTone('sine', 150, 38, 0.20, 0.24);
+        }
+        case 'shotgun': {
+          if (!this.canPlay('sg', 0.08)) return;
+          const j = 0.95 + Math.random() * 0.10;
+          this.playNoise(0.24, 580 * j, 0.65, 0.27, 'lowpass');
+          this.playNoise(0.11, 2900 * j, 0.9, 0.16, 'highpass');
+          this.playTone('sine', 165 * j, 34, 0.22, 0.28);
+          this.playTone('sawtooth', 110 * j, 32, 0.12, 0.11);
           break;
-        case 'carbine':
+        }
+        case 'carbine': {
           if (!this.canPlay('carb', 0.035)) return;
-          this.playNoise(0.075, 1950, 1.2, 0.13, 'bandpass');
-          this.playTone('sawtooth', 420, 110, 0.06, 0.06);
+          const j = 0.94 + Math.random() * 0.12;
+          this.playNoise(0.068, 2300 * j, 1.3, 0.14, 'bandpass');
+          this.playTone('sawtooth', 470 * j, 100, 0.055, 0.075);
+          this.playTone('sine', 145 * j, 48, 0.06, 0.11);
           break;
-        case 'plasma':
+        }
+        case 'plasma': {
           if (!this.canPlay('plas', 0.05)) return;
-          this.playTone('sawtooth', 980, 180, 0.13, 0.08);
-          this.playTone('sine', 640, 260, 0.12, 0.09);
+          const j = 0.95 + Math.random() * 0.10;
+          this.playTone('sawtooth', 1120 * j, 190, 0.14, 0.09);
+          this.playTone('sine', 700 * j, 240, 0.13, 0.11);
+          this.playNoise(0.06, 3200 * j, 1.8, 0.07, 'bandpass');
           break;
-        case 'railgun':
+        }
+        case 'railgun': {
           if (!this.canPlay('rail', 0.06)) return;
-          this.playTone('sawtooth', 1480, 140, 0.22, 0.12);
-          this.playNoise(0.14, 2600, 1.5, 0.16, 'bandpass');
+          this.playTone('sawtooth', 1760, 110, 0.25, 0.14);
+          this.playTone('sine', 240, 42, 0.22, 0.20);
+          this.playNoise(0.16, 3100, 1.4, 0.18, 'bandpass');
           break;
-        case 'minigun':
-          if (!this.canPlay('mini', 0.03)) return;
-          this.playNoise(0.05, 1600, 1.0, 0.12, 'bandpass');
-          this.playTone('square', 280, 95, 0.04, 0.05);
+        }
+        case 'minigun': {
+          if (!this.canPlay('mini', 0.028)) return;
+          const j = 0.91 + Math.random() * 0.18;
+          this.playNoise(0.045, 1900 * j, 1.1, 0.13, 'bandpass');
+          this.playTone('square', 310 * j, 90, 0.036, 0.055);
+          this.playTone('sine', 130 * j, 52, 0.04, 0.08);
           break;
-        case 'flamer':
-          if (!this.canPlay('flm', 0.05)) return;
-          this.playNoise(0.11, 480, 0.7, 0.11, 'lowpass');
+        }
+        case 'flamer': {
+          if (!this.canPlay('flm', 0.045)) return;
+          const j = 0.9 + Math.random() * 0.2;
+          this.playNoise(0.12, 420 * j, 0.65, 0.13, 'lowpass');
+          this.playTone('triangle', 120 * j, 75, 0.08, 0.05);
           break;
-        case 'launcher':
+        }
+        case 'launcher': {
           if (!this.canPlay('lnch', 0.08)) return;
-          this.playTone('sine', 190, 46, 0.26, 0.16);
-          this.playNoise(0.18, 620, 0.9, 0.18, 'lowpass');
+          this.playTone('sine', 210, 38, 0.30, 0.24);
+          this.playNoise(0.22, 540, 0.8, 0.22, 'lowpass');
+          this.playNoise(0.14, 1800, 1.4, 0.10, 'bandpass');
           break;
+        }
         case 'hit':
           if (!this.canPlay('hit', 0.045)) return;
           this.playTone('triangle', param ? 1320 : 880, param ? 520 : 340, 0.04, param ? 0.09 : 0.05);
@@ -736,6 +765,117 @@
   }
   const sfx = new SoundFX();
 
+  // ==================== 5b. DYNAMIC MUSIC ENGINE (SYNTH + MP3 SWAP) ====================
+  class MusicEngine {
+    constructor() {
+      this.muted = !!saveData.musicMuted;
+      this.vol = typeof saveData.musicVol === 'number' ? clamp(saveData.musicVol, 0, 1) : 0.45;
+      this.step = 0;
+      this.timer = null;
+      this.audioEl = null;
+      this.started = false;
+      this.bassSeq = [55, 55, 65.41, 55, 73.42, 55, 65.41, 49.0]; // A1-C2-D2-G1 dark driving synth
+      this.leadSeq = [220, 0, 261.63, 0, 293.66, 0, 329.63, 261.63, 220, 0, 196, 0, 261.63, 0, 246.94, 0];
+    }
+    unlock() {
+      if (this.started) return;
+      this.started = true;
+      if (CUSTOM_MUSIC_URL) {
+        this.audioEl = new Audio(CUSTOM_MUSIC_URL);
+        this.audioEl.loop = true;
+        this.audioEl.volume = this.muted ? 0 : this.vol;
+        this.audioEl.play().catch(() => {});
+        return;
+      }
+      this.startSynthLoop();
+    }
+    setMuted(flag) {
+      this.muted = !!flag;
+      saveData.musicMuted = this.muted;
+      persistSave();
+      if (this.audioEl) this.audioEl.volume = this.muted ? 0 : this.vol;
+    }
+    setVolume(v) {
+      this.vol = clamp(v, 0, 1);
+      saveData.musicVol = this.vol;
+      persistSave();
+      if (this.audioEl) this.audioEl.volume = this.muted ? 0 : this.vol;
+    }
+    startSynthLoop() {
+      if (this.timer) return;
+      const stepMs = 121; // ~124 BPM 16th-note pulse
+      this.timer = setInterval(() => {
+        if (this.muted || this.vol <= 0.01 || sfx.muted || !sfx.ctx || sfx.ctx.state !== 'running') return;
+        const playing = game.phase === 'playing';
+        const isBoss = playing && game.zombies && game.zombies.some((z) => z.typeIdx === 4);
+        const now = sfx.ctx.currentTime;
+        const master = this.vol * (playing ? 0.12 : 0.055);
+        const s = this.step++;
+
+        // Driving kick on beats 0, 4, 8, 12
+        if (playing && s % 4 === 0) {
+          const osc = sfx.ctx.createOscillator();
+          const g = sfx.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isBoss ? 128 : 112, now);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.11);
+          g.gain.setValueAtTime(master * 1.45, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(g); g.connect(sfx.ctx.destination);
+          osc.start(now); osc.stop(now + 0.13);
+        }
+
+        // Off-beat crisp hi-hat during combat
+        if (playing && (s % 2 === 1)) {
+          const buf = sfx.ctx.createBuffer(1, 900, sfx.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          const src = sfx.ctx.createBufferSource();
+          src.buffer = buf;
+          const flt = sfx.ctx.createBiquadFilter();
+          flt.type = 'highpass'; flt.frequency.value = 6500;
+          const g = sfx.ctx.createGain();
+          g.gain.setValueAtTime(master * (isBoss ? 0.42 : 0.25), now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+          src.connect(flt); flt.connect(g); g.connect(sfx.ctx.destination);
+          src.start(now); src.stop(now + 0.04);
+        }
+
+        // Rolling 8th-note synthwave bassline
+        if (s % 2 === 0) {
+          const note = this.bassSeq[(s >> 1) % this.bassSeq.length];
+          const osc = sfx.ctx.createOscillator();
+          const flt = sfx.ctx.createBiquadFilter();
+          const g = sfx.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(isBoss ? note * 1.06 : note, now);
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(isBoss ? 680 : (playing ? 460 : 280), now);
+          g.gain.setValueAtTime(master * 0.72, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(flt); flt.connect(g); g.connect(sfx.ctx.destination);
+          osc.start(now); osc.stop(now + 0.19);
+        }
+
+        // Hype arp lead during active waves
+        if (playing) {
+          const lead = this.leadSeq[s % this.leadSeq.length];
+          if (lead > 0) {
+            const osc = sfx.ctx.createOscillator();
+            const g = sfx.ctx.createGain();
+            osc.type = isBoss ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(isBoss ? lead * 1.5 : lead, now);
+            g.gain.setValueAtTime(master * 0.28, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(g); g.connect(sfx.ctx.destination);
+            osc.start(now); osc.stop(now + 0.15);
+          }
+        }
+      }, stepMs);
+    }
+  }
+  const music = new MusicEngine();
+
   // ==================== 6. DOM REFERENCES ====================
   const el = (id) => document.getElementById(id);
   const canvas = el('gameCanvas');
@@ -789,6 +929,8 @@
     padStatusBadge: el('padStatusBadge'),
     hudFullscreenBtn: el('hudFullscreenBtn'),
     hudMuteBtn: el('hudMuteBtn'),
+    musicVolSlider: el('musicVolSlider'),
+    musicMuteBtn: el('musicMuteBtn'),
     hudPauseBtn: el('hudPauseBtn'),
 
     waveBanner: el('waveBanner'),
@@ -838,7 +980,23 @@
     pauseWave: el('pauseWave'),
     pauseKills: el('pauseKills'),
     pauseLevel: el('pauseLevel'),
-    pauseStickModeBtn: el('pauseStickModeBtn'),
+    lobbySettingsBtn: el('lobbySettingsBtn'),
+    hudSettingsBtn: el('hudSettingsBtn'),
+    pauseSettingsBtn: el('pauseSettingsBtn'),
+    settingsOverlay: el('settingsOverlay'),
+    settingsVersionTap: el('settingsVersionTap'),
+    settingsFullscreenRow: el('settingsFullscreenRow'),
+    closeSettingsBtn: el('closeSettingsBtn'),
+    devCheatSection: el('devCheatSection'),
+    devWeaponSelect: el('devWeaponSelect'),
+    devRaritySelect: el('devRaritySelect'),
+    devSpawnCrateBtn: el('devSpawnCrateBtn'),
+    devLevelUpBtn: el('devLevelUpBtn'),
+    devNextWaveBtn: el('devNextWaveBtn'),
+    devSpawnBossBtn: el('devSpawnBossBtn'),
+    devFullHealBtn: el('devFullHealBtn'),
+    devGodModeBtn: el('devGodModeBtn'),
+    devClearZombiesBtn: el('devClearZombiesBtn'),
     pauseLoadoutGrid: el('pauseLoadoutGrid'),
     pauseStatsGrid: el('pauseStatsGrid'),
     pauseUpgCount: el('pauseUpgCount'),
@@ -1095,6 +1253,9 @@
     }
     if (!dom.gameOverOverlay.classList.contains('hidden')) {
       return { id: 'gameover', root: dom.gameOverOverlay, backBtn: dom.goLobbyBtn, defaultBtn: dom.playAgainBtn };
+    }
+    if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+      return { id: 'settings', root: dom.settingsOverlay, backBtn: dom.closeSettingsBtn, defaultBtn: dom.closeSettingsBtn };
     }
     if (!dom.pauseOverlay.classList.contains('hidden')) {
       return { id: 'pause', root: dom.pauseOverlay, backBtn: null, defaultBtn: dom.resumeBtn };
@@ -1510,6 +1671,7 @@
 
   function handleCanvasPointerDown(e) {
     sfx.unlock();
+    music.unlock();
     if (input.isGamepad) setGamepadMode(false);
     if (game.phase !== 'playing') return;
 
@@ -1811,6 +1973,8 @@
     totalDamage: 0,
     timeScale: 1,
     elapsed: 0,
+    godMode: false,
+    devUnlocked: false,
 
     // Draft
     draftActive: false,
@@ -3045,6 +3209,7 @@
       b.pierce = ws.pierce;
       b.splash = ws.splash || 0;
       b.color = isCrit ? '#ffe066' : ws.color;
+      b.wId = ws.id;
       b.hitSet = new Set();
     }
 
@@ -3201,6 +3366,7 @@
 
   function damagePlayer(p, amount) {
     if (p.state !== 'alive' || p.invuln > 0) return;
+    if (game.godMode && p.id === game.localId) return;
     const armorRank = (p.upgrades && p.upgrades.armor) || 0;
     const dmgMult = Math.max(0.4, 1 - armorRank * 0.12);
     const effDmg = Math.max(1, Math.round(amount * dmgMult));
@@ -3861,7 +4027,7 @@
     for (let i = 0; i < bulletPool.items.length; i++) {
       const b = bulletPool.items[i];
       if (!b.active) continue;
-      bullets.push([Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.color, b.radius]);
+      bullets.push([Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.color, b.radius, b.wId || 'pistol']);
     }
     const gems = [];
     for (let i = 0; i < gemPool.items.length; i++) {
@@ -3971,7 +4137,7 @@
     for (const arr of s.b) {
       const b = bulletPool.spawn();
       b.x = arr[0]; b.y = arr[1]; b.vx = arr[2]; b.vy = arr[3];
-      b.color = arr[4]; b.radius = arr[5];
+      b.color = arr[4]; b.radius = arr[5]; b.wId = arr[6] || 'pistol';
     }
 
     // Sync gems
@@ -4759,23 +4925,116 @@
   }
 
   function drawBulletsAndFX() {
-    // Bullets (crisp glowing tracer streaks)
+    // Bullets — distinct custom projectile silhouettes per weapon type
     for (let i = 0; i < bulletPool.items.length; i++) {
       const b = bulletPool.items[i];
       if (!b.active) continue;
       const spd = Math.hypot(b.vx, b.vy) || 1;
-      const lifeFrac = clamp(b.life / (b.maxLife || 1), 0, 1);
-      const tx = b.x - (b.vx / spd) * 7.5;
-      const ty = b.y - (b.vy / spd) * 7.5;
+      const ux = b.vx / spd;
+      const uy = b.vy / spd;
+      const ang = Math.atan2(uy, ux);
+      const lifeFrac = b.maxLife ? clamp(b.life / b.maxLife, 0, 1) : 1;
+      const alpha = lifeFrac < 0.4 ? (lifeFrac / 0.4) * 0.95 : 0.96;
+      const wId = b.wId || 'pistol';
+
       ctx.save();
-      ctx.globalAlpha = lifeFrac < 0.45 ? (lifeFrac / 0.45) * 0.9 : 0.92;
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = Math.max(2, b.radius * 0.9);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ang);
+
+      if (wId === 'railgun') {
+        // High-energy cyan rail slug with white razor core
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-22, 0);
+        ctx.lineTo(4, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(5, 0);
+        ctx.stroke();
+      } else if (wId === 'plasma') {
+        // Pulsing energy orb with bright core & dark ring
+        const r = Math.max(4.5, b.radius * 0.95);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fdf4ff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(1, 0, r * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (wId === 'flamer') {
+        // Expanding flame puff (orange -> yellow core)
+        const expand = 1 + (1 - lifeFrac) * 1.15;
+        ctx.globalAlpha = alpha * 0.68;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius * expand, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(1, 0, b.radius * expand * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (wId === 'launcher') {
+        // Armored mortar warhead + exhaust flame
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(-5, -3);
+        ctx.lineTo(-5, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-5, -3.5, 8, 7);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(3, -3.5);
+        ctx.lineTo(9, 0);
+        ctx.lineTo(3, 3.5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (wId === 'carbine') {
+        // Crisp elongated needle bolt
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(-7, -1.6);
+        ctx.lineTo(5, 0);
+        ctx.lineTo(-7, 1.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-2, -0.7, 4, 1.4);
+      } else if (wId === 'shotgun') {
+        // Hot orange pellet spark with stubby wedge tail
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(-5, -1.4);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-5, 1.4);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Crisp brass tracer dart (pistol, smg, minigun)
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(-6, -1.4);
+        ctx.lineTo(3.5, 0);
+        ctx.lineTo(-6, 1.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0.5, -0.8, 2.5, 1.6);
+      }
       ctx.restore();
     }
 
@@ -5304,6 +5563,8 @@
     const m = sfx.muted;
     dom.lobbyMuteBtn.classList.toggle('is-muted', m);
     dom.hudMuteBtn.classList.toggle('is-muted', m);
+    dom.hudMuteBtn.textContent = m ? 'OFF' : 'ON';
+    dom.hudMuteBtn.classList.toggle('active', !m);
   }
 
   function initColorPicker() {
@@ -5337,7 +5598,7 @@
     dom.joinCodeInput.value = sanitizeCode(dom.joinCodeInput.value);
   });
 
-  dom.playSoloBtn.addEventListener('click', () => { sfx.unlock(); sfx.play('click'); startSoloGame(); });
+  dom.playSoloBtn.addEventListener('click', () => { sfx.unlock(); music.unlock(); sfx.play('click'); startSoloGame(); });
   dom.createRoomBtn.addEventListener('click', () => { sfx.unlock(); sfx.play('click'); hostCreateRoom(0); });
   dom.joinRoomBtn.addEventListener('click', () => { sfx.unlock(); sfx.play('click'); clientJoinRoom(dom.joinCodeInput.value); });
   dom.leaveRoomBtn.addEventListener('click', () => { sfx.play('click'); returnToMenuView(); });
@@ -5358,6 +5619,7 @@
 
   const canFullscreen = !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
   if (dom.hudFullscreenBtn && canFullscreen) {
+    if (dom.settingsFullscreenRow) dom.settingsFullscreenRow.classList.remove('hidden');
     dom.hudFullscreenBtn.classList.remove('hidden');
     const syncFsBtn = () => {
       dom.hudFullscreenBtn.classList.toggle('active', !!document.fullscreenElement);
@@ -5374,13 +5636,38 @@
     syncFsBtn();
   }
 
-  dom.hudAimToggleBtn.classList.toggle('active', game.smartAimEnabled);
+  const syncAimBtn = () => {
+    dom.hudAimToggleBtn.classList.toggle('active', game.smartAimEnabled);
+    dom.hudAimToggleBtn.textContent = game.smartAimEnabled ? 'ON' : 'OFF';
+  };
+  syncAimBtn();
+  const syncMusicUI = () => {
+    if (dom.musicMuteBtn) {
+      dom.musicMuteBtn.textContent = music.muted ? 'OFF' : 'ON';
+      dom.musicMuteBtn.classList.toggle('active', !music.muted);
+    }
+    if (dom.musicVolSlider) {
+      dom.musicVolSlider.value = String(Math.round(music.vol * 100));
+    }
+  };
+  syncMusicUI();
+  if (dom.musicMuteBtn) dom.musicMuteBtn.addEventListener('click', () => {
+    sfx.unlock(); music.unlock(); sfx.play('click');
+    music.setMuted(!music.muted);
+    syncMusicUI();
+  });
+  if (dom.musicVolSlider) dom.musicVolSlider.addEventListener('input', () => {
+    sfx.unlock(); music.unlock();
+    music.setVolume(parseInt(dom.musicVolSlider.value, 10) / 100);
+    if (music.muted && music.vol > 0) music.setMuted(false);
+    syncMusicUI();
+  });
   dom.hudAimToggleBtn.addEventListener('click', () => {
     sfx.unlock(); sfx.play('click');
     game.smartAimEnabled = !game.smartAimEnabled;
     saveData.smartAim = game.smartAimEnabled;
     persistSave();
-    dom.hudAimToggleBtn.classList.toggle('active', game.smartAimEnabled);
+    syncAimBtn();
     showToast(game.smartAimEnabled ? 'Smart-Aim Assist ON' : 'Smart-Aim OFF (Raw Aim)', game.smartAimEnabled ? 'ok' : 'warn');
   });
 
@@ -5391,9 +5678,7 @@
       dom.hudStickModeBtn.textContent = label;
       dom.hudStickModeBtn.classList.toggle('active', isTwoZone);
     }
-    if (dom.pauseStickModeBtn) {
-      dom.pauseStickModeBtn.textContent = label;
-    }
+
   }
 
   function toggleStickMode() {
@@ -5411,7 +5696,6 @@
   }
 
   if (dom.hudStickModeBtn) dom.hudStickModeBtn.addEventListener('click', toggleStickMode);
-  if (dom.pauseStickModeBtn) dom.pauseStickModeBtn.addEventListener('click', toggleStickMode);
 
   dom.hudPauseBtn.addEventListener('click', () => { sfx.play('click'); togglePause(); });
   dom.resumeBtn.addEventListener('click', () => { sfx.play('click'); dom.pauseOverlay.classList.add('hidden'); if (game.phase === 'paused') game.phase = 'playing'; });
@@ -5468,6 +5752,145 @@
   syncMuteButtons();
   syncStickModeButtons();
   if (dom.versionBadge) dom.versionBadge.textContent = GAME_VERSION;
+  if (dom.settingsVersionTap) dom.settingsVersionTap.textContent = GAME_VERSION;
+
+  // Settings modal open/close (auto-pauses in solo gameplay)
+  let settingsPausedSolo = false;
+  const openSettings = () => {
+    sfx.unlock(); sfx.play('click');
+    if (game.mode === 'solo' && game.phase === 'playing') {
+      game.phase = 'paused';
+      settingsPausedSolo = true;
+      resetSticks();
+    } else {
+      settingsPausedSolo = false;
+    }
+    dom.settingsOverlay.classList.remove('hidden');
+  };
+  const closeSettings = () => {
+    sfx.play('click');
+    dom.settingsOverlay.classList.add('hidden');
+    if (settingsPausedSolo && game.mode === 'solo' && game.phase === 'paused' && dom.pauseOverlay.classList.contains('hidden')) {
+      game.phase = 'playing';
+      settingsPausedSolo = false;
+    }
+  };
+  if (dom.lobbySettingsBtn) dom.lobbySettingsBtn.addEventListener('click', openSettings);
+  if (dom.hudSettingsBtn) dom.hudSettingsBtn.addEventListener('click', openSettings);
+  if (dom.pauseSettingsBtn) dom.pauseSettingsBtn.addEventListener('click', openSettings);
+  if (dom.closeSettingsBtn) dom.closeSettingsBtn.addEventListener('click', closeSettings);
+
+  // Populate dev weapon dropdown with all 9 weapons
+  if (dom.devWeaponSelect) {
+    dom.devWeaponSelect.innerHTML = WEAPONS.map((w) => `<option value="${w.id}">${escapeHtml(w.name)}</option>`).join('');
+  }
+
+  // 5-tap version badge unlock for Dev Cheat Menu
+  let devTaps = 0;
+  let devTapTimer = null;
+  if (dom.settingsVersionTap) {
+    dom.settingsVersionTap.addEventListener('click', () => {
+      if (game.devUnlocked) return;
+      devTaps += 1;
+      clearTimeout(devTapTimer);
+      devTapTimer = setTimeout(() => { devTaps = 0; }, 1800);
+      if (devTaps >= 5) {
+        game.devUnlocked = true;
+        if (dom.devCheatSection) dom.devCheatSection.classList.remove('hidden');
+        sfx.play('levelup');
+        showToast('DEV TOOLS UNLOCKED', 'ok');
+      } else if (devTaps >= 3) {
+        showToast(`${5 - devTaps} more taps for Dev Tools...`, 'warn');
+      }
+    });
+  }
+
+  const canUseDev = () => {
+    if (!game.devUnlocked) return false;
+    if (game.mode === 'client') {
+      showToast('Dev Tools require Solo or Host mode', 'warn');
+      return false;
+    }
+    return true;
+  };
+
+  if (dom.devSpawnCrateBtn) dom.devSpawnCrateBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    const lp = getLocalPlayer();
+    if (!lp) { showToast('Start a match first', 'warn'); return; }
+    const wid = dom.devWeaponSelect.value || 'railgun';
+    const rIdx = parseInt(dom.devRaritySelect.value, 10) || 0;
+    game.crates.push({
+      id: nextEntId++,
+      x: clamp(lp.x + Math.cos(lp.aimAngle) * 62, 64, WORLD_W - 64),
+      y: clamp(lp.y + Math.sin(lp.aimAngle) * 62, 64, WORLD_H - 64),
+      weaponId: wid,
+      rarityIdx: clamp(rIdx, 0, RARITIES.length - 1),
+      bob: Math.random() * Math.PI * 2,
+      ttl: 90,
+    });
+    sfx.play('revive');
+    showToast(`Spawned ${RARITIES[rIdx].label} ${WEAPON_BY_ID[wid].name}`, 'ok');
+  });
+
+  if (dom.devLevelUpBtn) dom.devLevelUpBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    if (!getLocalPlayer()) { showToast('Start a match first', 'warn'); return; }
+    closeSettings();
+    triggerSquadLevelUp();
+  });
+
+  if (dom.devNextWaveBtn) dom.devNextWaveBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    if (!getLocalPlayer()) { showToast('Start a match first', 'warn'); return; }
+    game.zombies = [];
+    game.waveToSpawn = 0;
+    startWave(game.wave + 1);
+    showToast(`Skipped to Wave ${game.wave}`, 'ok');
+  });
+
+  if (dom.devSpawnBossBtn) dom.devSpawnBossBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    const lp = getLocalPlayer();
+    if (!lp) { showToast('Start a match first', 'warn'); return; }
+    const bType = ZOMBIE_TYPES[4];
+    const bx = clamp(lp.x + 260, 100, WORLD_W - 100);
+    const by = clamp(lp.y, 100, WORLD_H - 100);
+    game.zombies.push({
+      id: nextEntId++, typeIdx: 4, x: bx, y: by, vx: 0, vy: 0,
+      hp: bType.hp + game.wave * 95, maxHp: bType.hp + game.wave * 95,
+      speed: bType.speed, radius: bType.radius, dmg: bType.dmg + game.wave * 2,
+      xp: bType.xp, kbRes: bType.kbRes, atkCd: 0, spitCd: 0, slamCd: 2.5,
+      flash: 0, ang: 0, stateFlag: 0,
+    });
+    sfx.play('wave');
+    showToast('Alpha Brute spawned!', 'warn');
+  });
+
+  if (dom.devFullHealBtn) dom.devFullHealBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    for (const p of game.players) {
+      p.hp = p.maxHp;
+      if (p.state === 'downed') p.state = 'alive';
+    }
+    sfx.play('revive');
+    showToast('Squad fully healed!', 'ok');
+  });
+
+  if (dom.devGodModeBtn) dom.devGodModeBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    game.godMode = !game.godMode;
+    dom.devGodModeBtn.textContent = game.godMode ? 'GOD: ON' : 'GOD: OFF';
+    dom.devGodModeBtn.classList.toggle('active', game.godMode);
+    showToast(game.godMode ? 'God Mode ON' : 'God Mode OFF', game.godMode ? 'ok' : 'warn');
+  });
+
+  if (dom.devClearZombiesBtn) dom.devClearZombiesBtn.addEventListener('click', () => {
+    if (!canUseDev()) return;
+    game.zombies = [];
+    sfx.play('shock');
+    showToast('Arena cleared!', 'ok');
+  });
   updateBestDisplay();
   resizeCanvas();
 

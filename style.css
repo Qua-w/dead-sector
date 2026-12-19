@@ -2061,3 +2061,101 @@ body.is-gamepad .gp-focused {
   }
   .build-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ==================== v8.4.1: SETTINGS COG & DEV CHEAT MENU ==================== */
+.settings-modal {
+  max-width: 430px !important;
+  width: min(94vw, 430px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  text-align: left;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.settings-head h2 {
+  margin: 0 !important;
+  font-size: 20px !important;
+}
+.version-tap-btn {
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-list .pause-setting-row {
+  margin: 0 !important;
+}
+.settings-list .btn.active {
+  border-color: rgba(0, 240, 255, 0.75);
+  background: rgba(0, 240, 255, 0.16);
+  color: #7dd3fc;
+}
+#hudStickModeBtn {
+  display: inline-flex !important;
+}
+.dev-cheat-section {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 11px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dev-cheat-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fbbf24;
+}
+.dev-scope-note {
+  color: var(--muted);
+  font-weight: 600;
+}
+.dev-spawn-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.dev-select {
+  background: rgba(15, 23, 38, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.dev-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.dev-btn-grid .btn.active {
+  border-color: rgba(52, 211, 153, 0.8);
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+
+/* ==================== v8.4.2: MUSIC VOLUME CONTROLS ==================== */
+.music-ctrl-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vol-slider {
+  width: 86px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
