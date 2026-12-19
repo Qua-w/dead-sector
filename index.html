@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="Dead Sector" />
   <link rel="manifest" href="manifest.json" />
   <title>DEAD SECTOR — Co-op Zombie Survival</title>
-  <link rel="stylesheet" href="style.css?v=8.5.1" />
+  <link rel="stylesheet" href="style.css?v=9.0.0" />
   <!-- PeerJS (WebRTC) for serverless GitHub Pages multiplayer with jsDelivr fallback -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer
           onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})();"></script>
-  <script src="game.js?v=8.5.1" defer></script>
+  <script src="game.js?v=9.0.0" defer></script>
 </head>
 <body>
   <div id="app">
@@ -54,7 +54,7 @@
       <div class="lobby-shell">
         <header class="lobby-header">
           <div class="brand">
-            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v8.5.1</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
+            <div class="brand-top-row"><span class="brand-badge">P2P · 1–4 SQUAD</span><span id="versionBadge" class="version-badge">v9.0.0</span><span id="padStatusBadge" class="pad-status-badge hidden">PAD OK</span></div>
             <h1>DEAD <span>SECTOR</span></h1>
             <p class="brand-sub">Tactical neon-outbreak roguelike survival</p>
           </div>
@@ -96,6 +96,7 @@
                   <option value="survival">Survival</option>
                   <option value="horde">Turbo Horde</option>
                   <option value="bossrush">Boss Rush</option>
+                  <option value="mission">Sector Mission</option>
                 </select>
               </div>
               <div class="mm-field">
@@ -175,6 +176,7 @@
                   <option value="survival">Survival</option>
                   <option value="horde">Turbo Horde</option>
                   <option value="bossrush">Boss Rush</option>
+                  <option value="mission">Sector Mission</option>
                 </select>
               </div>
               <div class="mm-field">
@@ -231,6 +233,7 @@
         <!-- Center: Wave & Remaining -->
         <div class="hud-wave">
           <div id="hudWaveText" class="wave-title">WAVE 1</div>
+          <div id="missionObjBadge" class="mission-obj-badge hidden"></div>
           <div class="wave-sub">
             <span id="hudAliveText">0 HOSTILES</span>
             <span class="sep">·</span>
@@ -432,7 +435,7 @@
       <div class="card compact-modal settings-modal">
         <div class="settings-head">
           <h2>SETTINGS</h2>
-          <button id="settingsVersionTap" class="version-badge version-tap-btn" type="button" title="Version">v8.5.1</button>
+          <button id="settingsVersionTap" class="version-badge version-tap-btn" type="button" title="Version">v9.0.0</button>
         </div>
 
         <div class="settings-list">

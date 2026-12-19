@@ -264,6 +264,87 @@
       shellColor: '#ef4444',
       barrelLen: 30,
     },
+    {
+      id: 'katana',
+      name: 'Neon Katana',
+      dmg: 42,
+      rof: 3.1,
+      pellets: 1,
+      spreadDeg: 0,
+      bulletSpeed: 0,
+      range: 108,
+      arcDeg: 135,
+      rangeLabel: 'MELEE',
+      bulletRangeMult: 1,
+      mag: 999,
+      reload: 0.1,
+      knockback: 185,
+      baseAimDeg: 28,
+      burst: 1,
+      burstGap: 0,
+      pierce: 99,
+      bulletRadius: 0,
+      color: '#22d3ee',
+      shake: 2.6,
+      sfx: 'katana',
+      shellColor: '#22d3ee',
+      barrelLen: 26,
+      isMelee: true,
+    },
+    {
+      id: 'sledge',
+      name: 'Breach Sledge',
+      dmg: 96,
+      rof: 1.55,
+      pellets: 1,
+      spreadDeg: 0,
+      bulletSpeed: 0,
+      range: 118,
+      arcDeg: 155,
+      rangeLabel: 'MELEE',
+      bulletRangeMult: 1,
+      mag: 999,
+      reload: 0.1,
+      knockback: 420,
+      baseAimDeg: 32,
+      burst: 1,
+      burstGap: 0,
+      pierce: 99,
+      bulletRadius: 0,
+      color: '#fbbf24',
+      shake: 6.2,
+      sfx: 'sledge',
+      shellColor: '#fbbf24',
+      barrelLen: 28,
+      isMelee: true,
+    },
+    {
+      id: 'chainsaw',
+      name: 'Ripper Blade',
+      dmg: 22,
+      rof: 7.2,
+      pellets: 1,
+      spreadDeg: 0,
+      bulletSpeed: 0,
+      range: 92,
+      arcDeg: 100,
+      rangeLabel: 'MELEE',
+      bulletRangeMult: 1,
+      mag: 999,
+      reload: 0.1,
+      knockback: 115,
+      baseAimDeg: 26,
+      burst: 1,
+      burstGap: 0,
+      pierce: 99,
+      bulletRadius: 0,
+      color: '#fb923c',
+      shake: 1.8,
+      sfx: 'chainsaw',
+      shellColor: '#fb923c',
+      barrelLen: 24,
+      isMelee: true,
+    },
   ];
   const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w, i) => [w.id, { ...w, idx: i }]));
 
@@ -303,6 +384,7 @@
     survival: { id: 'survival', name: 'Survival', countMult: 1.0, speedMult: 1.0, spawnDelayMult: 1.0, xpMult: 1.0, breakDur: 2.6, bossEvery: 5 },
     horde:    { id: 'horde',    name: 'Turbo Horde', countMult: 1.6, speedMult: 1.22, spawnDelayMult: 0.72, xpMult: 1.35, breakDur: 1.6, bossEvery: 5 },
     bossrush: { id: 'bossrush', name: 'Boss Rush', countMult: 0.5, speedMult: 1.08, spawnDelayMult: 0.9, xpMult: 1.5, breakDur: 2.8, bossEvery: 1 },
+    mission:  { id: 'mission',  name: 'Sector Mission', countMult: 1.0, speedMult: 1.06, spawnDelayMult: 0.9, xpMult: 1.25, breakDur: 2.4, bossEvery: 999 },
   };
 
   const MAPS = {
@@ -532,11 +614,13 @@
       pellets: base.pellets + multiRank,
       pierce: base.pierce + pierceRank,
       critChance: Math.min(0.65, 0.06 + dmgRank * 0.06),
+      isMelee: !!base.isMelee,
+      arcDeg: base.arcDeg || 0,
     };
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.5.1';
+  const GAME_VERSION = 'v9.0.0';
   // Optional: drop an MP3 into the folder and set 'music.mp3' here to replace built-in synth music
   const CUSTOM_MUSIC_URL = '';
   const STORAGE_KEY = 'deadsector_save_v1';
@@ -728,6 +812,21 @@
           this.playTone('triangle', 120 * j, 75, 0.08, 0.05);
           break;
         }
+        case 'katana':
+          if (!this.canPlay('kat', 0.06)) return;
+          this.playNoise(0.09, 3200 + Math.random() * 500, 1.4, 0.14, 'bandpass');
+          this.playTone('triangle', 760, 190, 0.09, 0.08);
+          break;
+        case 'sledge':
+          if (!this.canPlay('sldg', 0.12)) return;
+          this.playTone('sine', 140, 38, 0.22, 0.22);
+          this.playNoise(0.16, 460, 0.9, 0.22, 'lowpass');
+          break;
+        case 'chainsaw':
+          if (!this.canPlay('csaw', 0.045)) return;
+          this.playTone('sawtooth', 120 + Math.random() * 25, 92, 0.07, 0.08);
+          this.playNoise(0.055, 1450, 1.2, 0.07, 'bandpass');
+          break;
         case 'launcher': {
           if (!this.canPlay('lnch', 0.08)) return;
           this.playTone('sine', 210, 38, 0.30, 0.24);
@@ -993,6 +1092,7 @@
     hudXpBar: el('hudXpBar'),
     hudSquadStrip: el('hudSquadStrip'),
     hudWaveText: el('hudWaveText'),
+    missionObjBadge: el('missionObjBadge'),
     hudAliveText: el('hudAliveText'),
     hudKillsText: el('hudKillsText'),
     hudRoomBtn: el('hudRoomBtn'),
@@ -1617,21 +1717,25 @@
       if (startJust) {
         togglePause();
       } else {
-        if (aJust || rbJust || ltJust) input.dashQueued = true;
-        if (xJust || lbJust) input.reloadQueued = true;
         const l3Just = gpJustPressed(gp, 10);
+        const rtJust = rtVal > 0.45 && !(gpState.prevButtons[7]);
+        if (l3Just || aJust || rbJust || ltJust) input.dashQueued = true;
+        if (xJust || lbJust) input.reloadQueued = true;
+        if (rtJust) {
+          requestSwapWeapon();
+          triggerRumble(0.16, 0.16, 45);
+        }
         if (yJust) {
           if (game.activeCrateOffer) {
             equipCrateOffer();
             triggerRumble(0.28, 0.28, 70);
-          } else {
-            requestSwapWeapon();
           }
-        } else if (bJust && game.activeCrateOffer && dom.crateSkipBtn) {
-          dom.crateSkipBtn.click();
-        }
-        if (l3Just) {
-          requestDropWeapon();
+        } else if (bJust) {
+          if (game.activeCrateOffer && dom.crateSkipBtn) {
+            dom.crateSkipBtn.click();
+          } else {
+            requestDropWeapon();
+          }
         }
         if (backJust || r3Just) {
           dom.hudAimToggleBtn.click();
@@ -1643,7 +1747,7 @@
     const len = gp.buttons ? gp.buttons.length : 0;
     if (gpState.prevButtons.length !== len) gpState.prevButtons = new Array(len).fill(false);
     for (let i = 0; i < len; i++) {
-      gpState.prevButtons[i] = i === 6 ? (ltVal > 0.45) : gpBtnPressed(gp, i);
+      gpState.prevButtons[i] = i === 6 ? (ltVal > 0.45) : (i === 7 ? (rtVal > 0.45) : gpBtnPressed(gp, i));
     }
   }
 
@@ -2087,6 +2191,12 @@
     specDragActive: false,
     specDragX: 0,
     specDragY: 0,
+    hitstopTimer: 0,
+    slashArcs: [],
+    missionStage: 1,
+    missionKillsStart: 0,
+    missionBeacons: [],
+    missionVictory: false,
 
     // Draft
     draftActive: false,
@@ -2662,7 +2772,15 @@
         setTimeout(() => { try { conn.close(); } catch (_) {} }, 100);
         return;
       }
-      if (net.roster.some((r) => r.id === conn.peer)) return;
+      if (net.roster.some((r) => r.id === conn.peer)) {
+        net.connections.set(conn.peer, conn);
+        if (game.phase === 'playing' || game.phase === 'paused' || game.phase === 'gameover') {
+          conn.send({ t: 'start', roster: net.roster, wave: game.wave, gameMode: game.gameMode, mapId: game.mapId });
+        } else {
+          conn.send({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+        }
+        return;
+      }
       const col = pickUniqueColor(clamp(msg.colorIdx | 0, 0, PLAYER_COLORS.length - 1));
       const member = { id: conn.peer, name: sanitizeName(msg.name), colorIdx: col, isHost: false, isSpectator: !!msg.isSpectator };
       net.roster.push(member);
@@ -2840,6 +2958,13 @@
     applyMapById(game.mapId);
     game.specFreeCam = false;
     game.specTargetId = null;
+    game.hitstopTimer = 0;
+    game.slashArcs = [];
+    game.missionStage = 1;
+    game.missionKillsStart = 0;
+    game.missionBeacons = [];
+    game.missionVictory = false;
+    if (dom.missionObjBadge) dom.missionObjBadge.classList.toggle('hidden', game.gameMode !== 'mission');
     game.specCamX = WORLD_W * 0.5;
     game.specCamY = WORLD_H * 0.5;
     game.phase = 'playing';
@@ -2963,7 +3088,7 @@
     else if (rRoll > 76) rIdx = 2;
     else if (rRoll > 40) rIdx = 1;
 
-    game.crates.push({
+    const newCrate = {
       id: nextEntId++,
       x: clamp(spot.x + rand(-70, 70), 160, WORLD_W - 160),
       y: clamp(spot.y + rand(-50, 50), 160, WORLD_H - 160),
@@ -2971,7 +3096,10 @@
       rarityIdx: rIdx,
       bob: Math.random() * 6,
       openP: 0,
-    });
+      ttl: 65,
+    };
+    resolveWorldBounds(newCrate, 24);
+    game.crates.push(newCrate);
   }
 
   function pickZombieType(wave) {
@@ -2993,7 +3121,7 @@
       else if (side === 1) { x = rand(80, WORLD_W - 80); y = WORLD_H - WALL_PAD - 34; }
       else if (side === 2) { x = WALL_PAD + 34; y = rand(80, WORLD_H - 80); }
       else { x = WORLD_W - WALL_PAD - 34; y = rand(80, WORLD_H - 80); }
-      const tooClose = game.players.some((p) => distSq(p.x, p.y, x, y) < 280 * 280);
+      const tooClose = game.players.some((p) => !p.isSpectator && distSq(p.x, p.y, x, y) < 280 * 280);
       if (!tooClose) break;
     }
 
@@ -3145,6 +3273,7 @@
     sfx.play('levelup');
 
     for (const p of game.players) {
+      if (p.isSpectator) { game.draftPickedMap[p.id] = true; continue; }
       const opts = buildDraftOptions(p);
       p._draftOpts = opts;
       if (p.id === game.localId) {
@@ -3350,7 +3479,8 @@
   }
 
   function checkDraftComplete() {
-    const allPicked = game.players.every((p) => !!game.draftPickedMap[p.id]);
+    const surv = getActiveSurvivors();
+    const allPicked = surv.length === 0 || surv.every((p) => !!game.draftPickedMap[p.id]);
     if (allPicked) {
       game.draftActive = false;
       game.timeScale = 1;
@@ -3546,6 +3676,50 @@
 
   // ==================== 17. HOST SIMULATION STEP ====================
   function fireWeaponShot(p, ws) {
+    if (ws.isMelee) {
+      if (p.id === game.localId) addShake(ws.shake);
+      sfx.play(ws.sfx);
+      const halfArc = degToRad((ws.arcDeg || 120) * 0.5);
+      const swingR = ws.range || 108;
+      game.slashArcs.push({
+        x: p.x,
+        y: p.y,
+        ang: p.aimAngle,
+        halfArc,
+        r: swingR,
+        col: ws.color,
+        life: 0.16,
+        maxLife: 0.16,
+      });
+      if (game.mode === 'host') {
+        game.pendingEvents.push({ k: 'sfx', s: ws.sfx });
+        game.pendingEvents.push({ k: 'slash', x: Math.round(p.x), y: Math.round(p.y), a: +p.aimAngle.toFixed(2), h: +halfArc.toFixed(2), r: swingR, c: ws.color });
+      }
+      let hitCount = 0;
+      for (let i = game.zombies.length - 1; i >= 0; i--) {
+        const z = game.zombies[i];
+        const dx = z.x - p.x;
+        const dy = z.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > swingR + z.radius) continue;
+        let da = Math.atan2(dy, dx) - p.aimAngle;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) <= halfArc || d < z.radius + 26) {
+          const isCrit = Math.random() < (0.14 + (p.upgrades.smartchip || 0) * 0.04);
+          const dmg = Math.round(ws.dmg * (isCrit ? 1.8 : 1));
+          const ux = dx / (d || 1);
+          const uy = dy / (d || 1);
+          damageZombie(z, dmg, p, ux * (ws.knockback || 180), uy * (ws.knockback || 180), isCrit);
+          hitCount++;
+        }
+      }
+      if (hitCount > 0 && ws.id === 'sledge') {
+        game.hitstopTimer = 0.032;
+        shockRings.push({ x: p.x + Math.cos(p.aimAngle) * 60, y: p.y + Math.sin(p.aimAngle) * 60, r: 10, maxR: 92, color: ws.color, life: 0.25, maxLife: 0.25 });
+      }
+      return;
+    }
     const totalPellets = ws.pellets;
     const muzzleDist = ws.barrelLen || 22;
     const mx = p.x + Math.cos(p.aimAngle) * muzzleDist;
@@ -3827,6 +4001,8 @@
     closeDraftUI();
     hideCrateOffer();
     dom.downedBanner.classList.add('hidden');
+    document.body.classList.remove('is-spectating');
+    if (dom.specHudBar) dom.specHudBar.classList.add('hidden');
     dom.goWave.textContent = stats.wave;
     dom.goKills.textContent = stats.kills;
     dom.goLevel.textContent = stats.level;
@@ -3843,13 +4019,79 @@
       game.draftTimer -= rawDt;
       if (game.draftTimer <= 0) {
         for (const p of game.players) {
+          if (p.isSpectator) { game.draftPickedMap[p.id] = true; continue; }
           if (!game.draftPickedMap[p.id]) applyDraftPick(p.id, 0);
         }
       }
     }
 
+    for (let i = game.slashArcs.length - 1; i >= 0; i--) {
+      game.slashArcs[i].life -= rawDt;
+      if (game.slashArcs[i].life <= 0) game.slashArcs.splice(i, 1);
+    }
+    if (game.hitstopTimer > 0) {
+      game.hitstopTimer = Math.max(0, game.hitstopTimer - rawDt);
+      return;
+    }
     const dt = rawDt * game.timeScale;
     if (dt <= 0) return;
+
+    // Sector Mission Mode 3-Stage progression (Host / Solo)
+    if (game.gameMode === 'mission' && game.phase === 'playing' && !game.missionVictory) {
+      if (game.missionStage === 1) {
+        const doneKills = game.totalKills - game.missionKillsStart;
+        if (dom.missionObjBadge) {
+          dom.missionObjBadge.classList.remove('hidden');
+          dom.missionObjBadge.textContent = `STAGE 1: KILL ${Math.min(25, doneKills)}/25`;
+        }
+        if (doneKills >= 25) {
+          game.missionStage = 2;
+          game.missionBeacons = [
+            { x: 580, y: 420, r: 74, prog: 0 },
+            { x: 1620, y: 420, r: 74, prog: 0 },
+            { x: 1100, y: 1020, r: 74, prog: 0 },
+          ];
+          showWaveBanner(game.wave, 'STAGE 2: ACTIVATE 3 UPLINKS');
+          spawnWeaponCrate(game.wave + 1);
+        }
+      } else if (game.missionStage === 2) {
+        let doneCount = 0;
+        for (const bcn of game.missionBeacons) {
+          if (bcn.prog >= 1) { doneCount++; continue; }
+          const inside = getLivingSurvivors().some((p) => dist(p.x, p.y, bcn.x, bcn.y) <= bcn.r);
+          if (inside) bcn.prog = Math.min(1, bcn.prog + dt / 4.0);
+          if (bcn.prog >= 1) {
+            doneCount++;
+            sfx.play('revive');
+            shockRings.push({ x: bcn.x, y: bcn.y, r: 16, maxR: 150, color: '#22c55e', life: 0.45, maxLife: 0.45 });
+            if (game.mode === 'host') game.pendingEvents.push({ k: 'ring', x: Math.round(bcn.x), y: Math.round(bcn.y), r: 150, c: '#22c55e' });
+          }
+        }
+        if (dom.missionObjBadge) {
+          dom.missionObjBadge.classList.remove('hidden');
+          dom.missionObjBadge.textContent = `STAGE 2: UPLINKS ${doneCount}/3`;
+        }
+        if (doneCount >= 3) {
+          game.missionStage = 3;
+          spawnZombie(4, Math.max(4, game.wave + 2));
+          game.waveToSpawn = 10;
+          showWaveBanner(game.wave, 'STAGE 3: ELIMINATE ALPHA BRUTE');
+        }
+      } else if (game.missionStage === 3) {
+        const hasBoss = game.zombies.some((z) => z.typeIdx === 4);
+        if (dom.missionObjBadge) {
+          dom.missionObjBadge.classList.remove('hidden');
+          dom.missionObjBadge.textContent = hasBoss ? 'STAGE 3: KILL ALPHA BRUTE' : 'EXTRACTING...';
+        }
+        if (!hasBoss) {
+          game.missionVictory = true;
+          showToast('MISSION COMPLETE — SECTOR SECURED!', 'ok');
+          triggerGameOver();
+        }
+      }
+    } else if (dom.missionObjBadge && game.gameMode !== 'mission') {
+      dom.missionObjBadge.classList.add('hidden');
+    }
     game.elapsed += dt;
 
     // 1. Update local player's inputs right before sim
@@ -4127,11 +4369,13 @@
         const typeIdx = pickZombieType(game.wave);
         spawnZombie(typeIdx, game.wave);
         game.waveToSpawn -= 1;
-        game.waveSpawnTimer = Math.max(0.22, 0.92 - game.wave * 0.055);
+        const gmLoop = GAME_MODES[game.gameMode] || GAME_MODES.survival;
+        game.waveSpawnTimer = Math.max(0.18, (0.92 - game.wave * 0.055) * gmLoop.spawnDelayMult);
       }
     } else if (game.zombies.length === 0) {
+      const gmLoop = GAME_MODES[game.gameMode] || GAME_MODES.survival;
       game.waveClearTimer += dt;
-      if (game.waveClearTimer >= 2.8) {
+      if (game.waveClearTimer >= gmLoop.breakDur) {
         startWave(game.wave + 1);
       }
     }
@@ -4284,7 +4528,7 @@
       let nearest = null;
       let minD = maxPullR;
       for (const p of game.players) {
-        if (p.state === 'dead') continue;
+        if (p.isSpectator || p.state === 'dead') continue;
         const d = dist(g.x, g.y, p.x, p.y);
         if (d < minD) { minD = d; nearest = p; }
       }
@@ -4323,7 +4567,7 @@
         continue;
       }
       for (const p of game.players) {
-        if (p.state !== 'alive') continue;
+        if (p.isSpectator || p.state !== 'alive') continue;
         if (c.dropOwnerId === p.id && c.dropGrace > 0) continue;
         if (dist(p.x, p.y, c.x, c.y) < 58) {
           if (p.id === game.localId) {
@@ -4377,9 +4621,7 @@
       if (input.gamepad.aimMag > 0.05) {
         rawAim = input.gamepad.aimAngle;
       }
-      if (input.gamepad.rt > 0.25) {
-        firing = true;
-      } else if (input.gamepad.aimMag >= 0.30) {
+      if (input.gamepad.aimMag >= 0.30) {
         autoFire = true;
       }
     } else if (!input.isTouch && input.mouseMoved) {
@@ -4446,6 +4688,8 @@
       ts: game.timeScale,
       gm: game.gameMode,
       mp: game.mapId,
+      ms: game.missionStage,
+      mb: game.gameMode === 'mission' ? game.missionBeacons.map((b) => [Math.round(b.x), Math.round(b.y), b.r, +b.prog.toFixed(2)]) : null,
       dtLeft: +game.draftTimer.toFixed(1),
       p: players,
       z: zombies,
@@ -4468,6 +4712,8 @@
     game.timeScale = s.ts;
     if (s.gm && GAME_MODES[s.gm]) game.gameMode = s.gm;
     if (s.mp && MAPS[s.mp] && s.mp !== game.mapId) applyMapById(s.mp);
+    if (s.ms) game.missionStage = s.ms;
+    if (Array.isArray(s.mb)) game.missionBeacons = s.mb.map((a) => ({ x: a[0], y: a[1], r: a[2], prog: a[3] }));
     updateSpectatorUI();
     game.draftTimer = s.dtLeft;
 
@@ -4562,6 +4808,7 @@
         else if (ev.k === 'fx') spawnParticles(ev.x, ev.y, ev.c, ev.n, 45, 210, 0.2, 0.5, 3);
         else if (ev.k === 'arc') lightningArcs.push({ x1: ev.x1, y1: ev.y1, x2: ev.x2, y2: ev.y2, life: 0.14, maxLife: 0.14 });
         else if (ev.k === 'ring') shockRings.push({ x: ev.x, y: ev.y, r: 10, maxR: ev.r, color: ev.c, life: 0.36, maxLife: 0.36 });
+        else if (ev.k === 'slash') game.slashArcs.push({ x: ev.x, y: ev.y, ang: ev.a, halfArc: ev.h, r: ev.r, col: ev.c, life: 0.16, maxLife: 0.16 });
         else if (ev.k === 'sfx') sfx.play(ev.s);
         else if (ev.k === 'wave') showWaveBanner(ev.w, ev.sub);
         else if (ev.k === 'hurt' && ev.id === game.localId) {
@@ -5325,6 +5572,51 @@
   }
 
   function drawBulletsAndFX() {
+    // Mission Mode Relay Beacons
+    if (game.gameMode === 'mission' && game.missionBeacons.length) {
+      for (const bcn of game.missionBeacons) {
+        const done = bcn.prog >= 1;
+        ctx.save();
+        ctx.strokeStyle = done ? '#22c55e' : '#facc15';
+        ctx.lineWidth = done ? 4 : 3;
+        ctx.beginPath();
+        ctx.arc(bcn.x, bcn.y, bcn.r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (bcn.prog > 0 && !done) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(bcn.x, bcn.y, bcn.r + 6, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * bcn.prog);
+          ctx.stroke();
+        }
+        ctx.fillStyle = done ? 'rgba(34,197,94,0.18)' : 'rgba(250,204,21,0.10)';
+        ctx.beginPath();
+        ctx.arc(bcn.x, bcn.y, bcn.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Melee sweeping slash arcs
+    for (let i = game.slashArcs.length - 1; i >= 0; i--) {
+      const sa = game.slashArcs[i];
+      const frac = clamp(sa.life / (sa.maxLife || 0.16), 0, 1);
+      ctx.save();
+      ctx.globalAlpha = frac * 0.85;
+      ctx.strokeStyle = sa.col;
+      ctx.lineWidth = 10 * frac + 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(sa.x, sa.y, sa.r * (0.85 + 0.15 * (1 - frac)), sa.ang - sa.halfArc, sa.ang + sa.halfArc);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3 * frac;
+      ctx.beginPath();
+      ctx.arc(sa.x, sa.y, sa.r * (0.9 + 0.1 * (1 - frac)), sa.ang - sa.halfArc * 0.9, sa.ang + sa.halfArc * 0.9);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Bullets — distinct custom projectile silhouettes per weapon type
     for (let i = 0; i < bulletPool.items.length; i++) {
       const b = bulletPool.items[i];
@@ -5530,7 +5822,7 @@
     };
 
     for (const p of game.players) {
-      if (p.id !== game.localId && p.state === 'downed') {
+      if (!p.isSpectator && p.id !== game.localId && p.state === 'downed') {
         drawArrow(p.x, p.y, '#ff3e55', 'REVIVE');
       }
     }
@@ -5735,6 +6027,12 @@
     // Side-by-Side Dual Weapon Slots with crisp SVG weapon icons
     const getWepSVG = (wid) => {
       switch (wid) {
+        case 'katana':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="3" y="8" width="8" height="2.4" rx="0.8"/><rect x="11" y="5.5" width="2" height="7.4" rx="0.6"/><path d="M13 8.2L34 5.8 31 9.8 13 10.2z"/></svg>';
+        case 'sledge':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="3" y="8" width="22" height="2.4" rx="0.8"/><rect x="23" y="3" width="9" height="12" rx="1.6"/></svg>';
+        case 'chainsaw':
+          return '<svg viewBox="0 0 36 18" fill="currentColor"><rect x="3" y="6" width="12" height="7" rx="1.5"/><path d="M15 7h16a3 3 0 0 1 0 5H15z" opacity=".9"/></svg>';
         case 'shotgun':
           return '<svg viewBox="0 0 36 18" fill="currentColor"><path d="M2 12l5-2h7v3l-4 1-8 2z"/><rect x="13" y="7" width="21" height="3.2" rx="1"/><rect x="17" y="10.2" width="11" height="2" rx="0.6" opacity=".8"/><rect x="13" y="10" width="3" height="5" rx="0.6"/></svg>';
         case 'smg':
@@ -5775,7 +6073,7 @@
       rarEl.className = `rarity-tag rarity-${sws.rarity.key}`;
       rarEl.textContent = sws.rarity.label;
       const curAmmo = isAct ? (lp.reloading ? 'RLD' : lp.ammo) : Math.min(sws.mag, typeof slot.ammo === 'number' ? slot.ammo : sws.mag);
-      ammoEl.textContent = isAct && lp.reloading ? 'RLD' : `${curAmmo}/${sws.mag}`;
+      ammoEl.textContent = isAct && lp.reloading ? 'RLD' : (sws.isMelee ? '∞' : `${curAmmo}/${sws.mag}`);
       iconEl.innerHTML = getWepSVG(sws.id);
       nameEl.textContent = sws.name;
       subEl.textContent = isAct
