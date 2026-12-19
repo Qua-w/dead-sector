@@ -536,7 +536,7 @@
   }
 
   // ==================== 3. LOCAL STORAGE ====================
-  const GAME_VERSION = 'v8.5.0';
+  const GAME_VERSION = 'v8.5.1';
   // Optional: drop an MP3 into the folder and set 'music.mp3' here to replace built-in synth music
   const CUSTOM_MUSIC_URL = '';
   const STORAGE_KEY = 'deadsector_save_v1';
@@ -1075,6 +1075,8 @@
     pauseStatsGrid: el('pauseStatsGrid'),
     pauseUpgCount: el('pauseUpgCount'),
     pauseUpgradesList: el('pauseUpgradesList'),
+    pauseModSection: el('pauseModSection'),
+    pauseModList: el('pauseModList'),
     resumeBtn: el('resumeBtn'),
     quitToLobbyBtn: el('quitToLobbyBtn'),
 
@@ -1666,7 +1668,17 @@
   // Re-poll immediately when returning from iOS/Android Bluetooth Settings or tab switch
   window.addEventListener('focus', () => pollGamepad(0));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) pollGamepad(0);
+    if (!document.hidden) {
+      pollGamepad(0);
+      if (net.peer && !net.peer.destroyed && net.peer.disconnected) {
+        try { net.peer.reconnect(); } catch (_) {}
+      }
+      if (game.mode === 'client' && !net.kickedByHost && !net.intentionalLeave && net.roomCode) {
+        if (!net.hostConn || !net.hostConn.open) {
+          scheduleClientReconnect(net.roomCode, 150);
+        }
+      }
+    }
   });
 
   window.addEventListener('gamepaddisconnected', (e) => {
@@ -2236,6 +2248,11 @@
     hostConn: null,         // DataConnection (client side)
     roster: [],             // [{ id, name, colorIdx, isHost }]
     status: 'idle',         // 'idle' | 'connecting' | 'ready' | 'error'
+    bannedPeers: new Set(),
+    kickedByHost: false,
+    intentionalLeave: false,
+    reconnectTimer: null,
+    reconnectDeadline: 0,
   };
 
   function getPeerConfig() {
@@ -2258,6 +2275,11 @@
   }
 
   function teardownNetwork() {
+    if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
+    net.reconnectDeadline = 0;
+    net.kickedByHost = false;
+    net.intentionalLeave = true;
+    net.bannedPeers.clear();
     try {
       net.connections.forEach((c) => { try { c.close(); } catch (_) {} });
       net.connections.clear();
@@ -2311,6 +2333,18 @@
           <span class="slot-name">${escapeHtml(m.name)}${m.id === game.localId ? ' (You)' : ''}</span>
           <span class="slot-tag ${m.isSpectator ? 'spec' : (m.isHost ? 'host' : '')}">${m.isSpectator ? 'SPEC' : (m.isHost ? 'HOST' : 'READY')}</span>
         `;
+        if (net.isHost && !m.isHost) {
+          const kb = document.createElement('button');
+          kb.type = 'button';
+          kb.className = 'slot-kick-btn';
+          kb.textContent = 'KICK';
+          kb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            sfx.play('click');
+            hostKickPlayer(m.id);
+          });
+          div.appendChild(kb);
+        }
       } else {
         div.className = 'squad-slot empty';
         div.innerHTML = `<span class="slot-dot" style="background:#334155"></span><span class="slot-name">Open slot — share invite link</span>`;
@@ -2335,6 +2369,58 @@
     renderStagingRoster();
   }
 
+  function hostKickPlayer(peerId) {
+    if (!net.isHost || !peerId || peerId === game.localId) return;
+    net.bannedPeers.add(peerId);
+    const conn = net.connections.get(peerId);
+    if (conn) {
+      try { conn.send({ t: 'kicked', msg: 'You were removed from the room by the host.' }); } catch (_) {}
+      setTimeout(() => { try { conn.close(); } catch (_) {} }, 120);
+      net.connections.delete(peerId);
+    }
+    const rIdx = net.roster.findIndex((r) => r.id === peerId);
+    const kickedName = rIdx !== -1 ? net.roster.splice(rIdx, 1)[0].name : 'Player';
+    const pIdx = game.players.findIndex((p) => p.id === peerId);
+    if (pIdx !== -1) game.players.splice(pIdx, 1);
+    delete game.playerMap[peerId];
+    if (game.specTargetId === peerId) game.specTargetId = null;
+    broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
+    renderStagingRoster();
+    renderPauseModeration();
+    updateSpectatorUI();
+    showToast(`Kicked ${kickedName}`, 'warn');
+  }
+
+  function renderPauseModeration() {
+    if (!dom.pauseModSection || !dom.pauseModList) return;
+    const canMod = net.isHost && game.mode === 'host';
+    dom.pauseModSection.classList.toggle('hidden', !canMod);
+    if (!canMod) return;
+    const others = net.roster.filter((m) => !m.isHost);
+    if (!others.length) {
+      dom.pauseModList.innerHTML = '<div class="muted" style="font-size:11px;">No other players connected.</div>';
+      return;
+    }
+    dom.pauseModList.innerHTML = '';
+    for (const m of others) {
+      const col = PLAYER_COLORS[m.colorIdx % PLAYER_COLORS.length].hex;
+      const row = document.createElement('div');
+      row.className = 'mod-row';
+      row.innerHTML = `<div class="mod-row-left"><span class="slot-dot" style="background:${col};box-shadow:0 0 6px ${col}"></span><span>${escapeHtml(m.name)}${m.isSpectator ? ' (SPEC)' : ''}</span></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-kick-btn';
+      btn.textContent = 'KICK';
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        sfx.play('click');
+        hostKickPlayer(m.id);
+      });
+      row.appendChild(btn);
+      dom.pauseModList.appendChild(row);
+    }
+  }
+
   async function hostCreateRoom(attempt = 0) {
     dom.lobbyError.textContent = '';
     try {
@@ -2346,6 +2432,8 @@
     teardownNetwork();
     const code = makeRoomCode();
     net.roomCode = code;
+    net.intentionalLeave = false;
+    net.kickedByHost = false;
     net.isHost = true;
     game.mode = 'host';
     setNetStatus('connecting', 'CREATING...');
@@ -2361,9 +2449,28 @@
       renderStagingRoster();
     });
 
+    peer.on('disconnected', () => {
+      if (net.intentionalLeave || peer.destroyed) return;
+      setNetStatus('connecting', 'RECONNECTING...');
+      setTimeout(() => {
+        if (!peer.destroyed && peer.disconnected && !net.intentionalLeave) {
+          try { peer.reconnect(); } catch (_) {}
+        }
+      }, 600);
+    });
+
     peer.on('error', (err) => {
       if (err.type === 'unavailable-id' && attempt < 4) {
         hostCreateRoom(attempt + 1);
+        return;
+      }
+      if (err.type === 'network' || err.type === 'disconnected' || err.type === 'server-error' || err.type === 'socket-error') {
+        if (!document.hidden) setNetStatus('connecting', 'RECONNECTING...');
+        setTimeout(() => {
+          if (!peer.destroyed && peer.disconnected && !net.intentionalLeave) {
+            try { peer.reconnect(); } catch (_) {}
+          }
+        }, 1200);
         return;
       }
       setNetStatus('error', 'ERROR');
@@ -2391,7 +2498,7 @@
           showToast(`${left.name} left the squad`, 'warn');
         }
         if (game.phase === 'staging') {
-          broadcast({ t: 'roster', roster: net.roster });
+          broadcast({ t: 'roster', roster: net.roster, gameMode: game.gameMode, mapId: game.mapId });
           renderStagingRoster();
         } else if (game.phase === 'playing' || game.phase === 'gameover') {
           const pIdx = game.players.findIndex((p) => p.id === conn.peer);
@@ -2404,8 +2511,29 @@
             }
           }
         }
+        renderPauseModeration();
       });
     });
+  }
+
+  function scheduleClientReconnect(code, delayMs = 1000) {
+    if (net.intentionalLeave || net.kickedByHost || !net.peer || net.peer.destroyed) return;
+    if (net.reconnectTimer) return;
+    if (net.reconnectDeadline && Date.now() >= net.reconnectDeadline) {
+      net.reconnectDeadline = 0;
+      if (game.phase === 'playing' || game.phase === 'paused' || game.phase === 'gameover') {
+        showDisconnect('Lost connection to host (timed out after 10s).');
+      } else {
+        showToast('Disconnected from host', 'error');
+        returnToMenuView();
+      }
+      return;
+    }
+    net.reconnectTimer = setTimeout(() => {
+      net.reconnectTimer = null;
+      if (net.hostConn && net.hostConn.open) return;
+      if (typeof net._connectToHost === 'function') net._connectToHost();
+    }, delayMs);
   }
 
   async function clientJoinRoom(rawCode, asSpectator = false) {
@@ -2425,6 +2553,8 @@
     teardownNetwork();
     net.roomCode = code;
     net.isHost = false;
+    net.intentionalLeave = false;
+    net.kickedByHost = false;
     game.mode = 'client';
     setNetStatus('connecting', 'JOINING...');
     openStagingUI(code);
@@ -2432,12 +2562,17 @@
     const peer = new window.Peer(undefined, getPeerConfig());
     net.peer = peer;
 
-    peer.on('open', (id) => {
-      game.localId = id;
+    const connectToHost = () => {
+      if (net.intentionalLeave || net.kickedByHost || peer.destroyed) return;
+      if (peer.disconnected) {
+        try { peer.reconnect(); } catch (_) {}
+      }
       const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
       net.hostConn = conn;
 
       conn.on('open', () => {
+        if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
+        net.reconnectDeadline = 0;
         setNetStatus('ready', 'CONNECTED');
         conn.send({
           t: 'hello',
@@ -2450,21 +2585,57 @@
       conn.on('data', (msg) => clientHandleMessage(msg));
 
       conn.on('close', () => {
-        if (game.phase === 'playing' || game.phase === 'paused' || game.phase === 'gameover') {
-          showDisconnect('The host disconnected from the match.');
-        } else if (game.phase === 'staging') {
-          showToast('Disconnected from host', 'error');
-          returnToMenuView();
+        if (net.intentionalLeave || net.kickedByHost) return;
+        if (game.phase === 'playing' || game.phase === 'paused' || game.phase === 'gameover' || game.phase === 'staging') {
+          if (!net.reconnectDeadline) {
+            net.reconnectDeadline = Date.now() + 10000;
+            showToast('Connection hiccup — reconnecting...', 'warn');
+          }
+          setNetStatus('connecting', 'RECONNECTING...');
+          scheduleClientReconnect(code, 1000);
         }
       });
 
       conn.on('error', () => {
-        setNetStatus('error', 'FAILED');
-        dom.lobbyError.textContent = 'Could not reach host.';
+        if (net.intentionalLeave || net.kickedByHost) return;
+        setNetStatus('connecting', 'RECONNECTING...');
+        if (!net.reconnectDeadline) net.reconnectDeadline = Date.now() + 10000;
+        scheduleClientReconnect(code, 1200);
       });
+    };
+
+    net._connectToHost = connectToHost;
+
+    peer.on('open', (id) => {
+      game.localId = id;
+      connectToHost();
+    });
+
+    peer.on('disconnected', () => {
+      if (net.intentionalLeave || net.kickedByHost || peer.destroyed) return;
+      setNetStatus('connecting', 'RECONNECTING...');
+      setTimeout(() => {
+        if (!peer.destroyed && peer.disconnected && !net.intentionalLeave && !net.kickedByHost) {
+          try { peer.reconnect(); } catch (_) {}
+        }
+      }, 600);
     });
 
     peer.on('error', (err) => {
+      if (net.intentionalLeave || net.kickedByHost) return;
+      if (err.type === 'network' || err.type === 'disconnected' || err.type === 'server-error' || err.type === 'socket-error') {
+        if (!document.hidden) setNetStatus('connecting', 'RECONNECTING...');
+        setTimeout(() => {
+          if (!peer.destroyed && peer.disconnected && !net.intentionalLeave && !net.kickedByHost) {
+            try { peer.reconnect(); } catch (_) {}
+          }
+        }, 1200);
+        return;
+      }
+      if (err.type === 'peer-unavailable' && net.reconnectDeadline && Date.now() < net.reconnectDeadline) {
+        scheduleClientReconnect(code, 1400);
+        return;
+      }
       setNetStatus('error', 'NOT FOUND');
       const msg = err.type === 'peer-unavailable'
         ? `Room ${code} not found. Check the code.`
@@ -2486,6 +2657,11 @@
   function hostHandleMessage(conn, msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'hello') {
+      if (net.bannedPeers.has(conn.peer)) {
+        try { conn.send({ t: 'kicked', msg: 'You were removed from this room by the host.' }); } catch (_) {}
+        setTimeout(() => { try { conn.close(); } catch (_) {} }, 100);
+        return;
+      }
       if (net.roster.some((r) => r.id === conn.peer)) return;
       const col = pickUniqueColor(clamp(msg.colorIdx | 0, 0, PLAYER_COLORS.length - 1));
       const member = { id: conn.peer, name: sanitizeName(msg.name), colorIdx: col, isHost: false, isSpectator: !!msg.isSpectator };
@@ -2533,7 +2709,15 @@
   function clientHandleMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
     switch (msg.t) {
+      case 'kicked':
+        net.kickedByHost = true;
+        if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
+        showToast(msg.msg || 'Removed by host', 'error');
+        returnToMenuView();
+        dom.lobbyError.textContent = msg.msg || 'Removed by host.';
+        break;
       case 'reject':
+        net.kickedByHost = true;
         showToast(msg.msg || 'Unable to join room', 'error');
         returnToMenuView();
         dom.lobbyError.textContent = msg.msg || 'Unable to join room';
@@ -5714,6 +5898,7 @@
 
   // ==================== 22. UI BINDINGS ====================
   function renderPauseBuildInspector() {
+    renderPauseModeration();
     const lp = getLocalPlayer();
     if (!lp || !dom.pauseLoadoutGrid) return;
     const upg = lp.upgrades || {};
